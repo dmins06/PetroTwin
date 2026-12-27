@@ -22,6 +22,7 @@ Bộ 10 Jupyter Notebooks phục vụ nghiên cứu, khám phá dữ liệu, ch�
 | 08 | `08_e10_cold_start_forecasting.ipynb` | RON95 vs E10 overlap (`r=0.996`), chiến lược E10-T0→T4, hậu ngừng RON95 | `08_e10_cold_start_transfer.png` |
 | 09 | `09_model_evaluation_backtesting.ipynb` | Backtest 2026 (n=218 + n=60 E10), confusion matrix hướng biến động, PI95 | `09_backtesting_and_confusion.png` |
 | 10 | `10_champion_model_selection.ipynb` | Scorecard lựa chọn Champion V2, trước/sau, latency vs accuracy, readiness | `10_champion_selection_scorecard.png` |
+| 11 | `11_training_window_optimization.ipynb` | Tối ưu cửa sổ huấn luyện SARIMAX (`W0`–`W5`) & E10 (`EW0`–`EW4`), DM test | `window_optimization/figures/11_*.png` |
 
 ## Cách chạy tái lập (Reproducible Execution)
 
