@@ -2,8 +2,8 @@ schema_version: petrotwin-mlops-v1
 
 package:
   registry_path: artifacts/models/registry.json
-  default_package_id: petrotwin-m4-v1
-  default_package_dir: artifacts/models/petrotwin-m4-v1
+  default_package_id: petrotwin-v2-sarimax-candidate
+  default_package_dir: artifacts/models/petrotwin-v2
   v2_candidate_package_id: petrotwin-v2-sarimax-candidate
   v2_candidate_package_dir: artifacts/models/petrotwin-v2
   rollback_package_id: petrotwin-m4-v1

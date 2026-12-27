@@ -1,0 +1,24 @@
+{
+  "package_id": "petrotwin-v2-e10-provisional",
+  "package_version": "2.0.0-provisional",
+  "status": "provisional",
+  "approved_for_production_promotion": false,
+  "created_at_utc": "2026-12-27T17:20:12.367753+00:00",
+  "strategy": "E10-T4_calibrated_transfer_plus_tax",
+  "lifecycle_stage": {
+    "stage": "early_stage_ron95_transfer",
+    "provisional": true,
+    "recommended_strategy": "E10-T1/T3_transfer_plus_tax",
+    "n_actual_e10": 23,
+    "min_samples_for_independent_sarimax": 60
+  },
+  "artifact": "e10_transfer_bundle.joblib",
+  "sha256": "a97848e64265d2d0de2ccfdcc31bb2dd315f92864d0616b3c5576e03198d9de2",
+  "size_bytes": 1048,
+  "roundtrip_verified": true,
+  "limitations": [
+    "Provisional cold-start transfer model; E10 had only 23 actual dev cycles before 2026.",
+    "RON95 source discontinued after 2026-05-28; post-discontinuation uses frozen exogenous response.",
+    "Never fabricates E10 actual history prior to 2025-07-31."
+  ]
+}

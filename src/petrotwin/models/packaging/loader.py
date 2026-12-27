@@ -357,6 +357,27 @@ def load_model_package(
 
     manifest = read_json(manifest_path)
 
+    # Support PetroTwin V2 SARIMAX-only packages (schema_version == 'petrotwin-model-package-v2')
+    if manifest.get("schema_version") == "petrotwin-model-package-v2":
+        if expected_package_id is not None and manifest["package_id"] != expected_package_id:
+            raise ValueError(
+                f"Package identity mismatch: expected {expected_package_id!r}, found {manifest['package_id']!r}."
+            )
+        if expected_package_version is not None and manifest["package_version"] != expected_package_version:
+            raise ValueError(
+                f"Package version mismatch: expected {expected_package_version!r}, found {manifest['package_version']!r}."
+            )
+        from petrotwin.models.packaging.v2_loader import load_v2_model_package
+
+        models, feature_schema, dependencies = load_v2_model_package(root, manifest)
+        return LoadedModelPackage(
+            package_dir=root,
+            manifest=manifest,
+            feature_schema=feature_schema,
+            dependencies=dependencies,
+            models=models,
+        )
+
     validate_manifest(manifest)
 
     if expected_package_id is not None and manifest["package_id"] != expected_package_id:

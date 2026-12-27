@@ -140,7 +140,8 @@ def test_08_api_does_not_expose_xgboost_and_rejects_backup_role() -> None:
     svc = PetroTwinForecastService()
     assert svc.load_active_package() is True
     health = svc.get_health()
-    assert health["primary_model_version"] == "sarimax-t31-tuned-v1"
+    assert health["package_id"] == "petrotwin-v2-sarimax-candidate"
+    assert health["primary_model_version"] == "sarimax-v2"
     assert health["backup_model_version"] is None
 
     with TestClient(app) as client:
