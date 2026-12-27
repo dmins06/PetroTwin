@@ -1,4 +1,5 @@
 import type {
+  CrudeOilMarketResponse,
   ForecastHistoryResponse,
   ForecastRequest,
   ForecastResponse,
@@ -9,6 +10,10 @@ import type {
   ReadyResponse,
   ReconciliationHistoryResponse,
   StatusResponse,
+  TaxHistoryResponse,
+  TaxPolicyResponse,
+  TaxScenarioRequest,
+  TaxScenarioResponse,
 } from "./types";
 
 export class PetroTwinApiError extends Error {
@@ -127,4 +132,24 @@ export const petroTwinApi = {
     requestJson<ReconciliationHistoryResponse>(
       `/api/v1/monitoring/reconciliation/history?limit=${limit}`
     ),
+  getTaxPolicy: (productId: string, targetDate: string, asOfDate?: string) => {
+    const params = new URLSearchParams({ target_date: targetDate });
+    if (asOfDate) params.set("as_of_date", asOfDate);
+    return requestJson<TaxPolicyResponse>(
+      `/api/v1/tax-policy/${encodeURIComponent(productId)}?${params}`
+    );
+  },
+  getTaxHistory: (productId: string, taxType?: string) => {
+    const query = taxType ? `?tax_type=${encodeURIComponent(taxType)}` : "";
+    return requestJson<TaxHistoryResponse>(
+      `/api/v1/tax-history/${encodeURIComponent(productId)}${query}`
+    );
+  },
+  getCrudeOilMarket: (limit = 365) =>
+    requestJson<CrudeOilMarketResponse>(`/api/v1/market/crude-oil?limit=${limit}`),
+  simulateTaxScenario: (payload: TaxScenarioRequest) =>
+    requestJson<TaxScenarioResponse>("/api/v1/tax-scenario", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

@@ -250,3 +250,120 @@ export interface StatusResponse {
   alerts?: Array<Record<string, unknown>>;
   load_error?: string | null;
 }
+
+export interface TaxComponentSnapshot {
+  tax_type: string;
+  fuel_type: string;
+  target_date: string;
+  as_of_date: string;
+  import_tax_regime: string;
+  found: boolean;
+  policy_id: string | null;
+  tax_rate: number | null;
+  tax_amount: number | null;
+  tax_unit: string | null;
+  tax_status: string;
+  document_number: string | null;
+  source_url: string | null;
+  verification_status: string;
+  effective_from: string | null;
+  effective_to: string | null;
+}
+
+export interface TaxPolicyResponse {
+  tax_engine_version: string;
+  product_id: string;
+  is_e10_provisional: boolean;
+  e10_release_policy?: {
+    status: string;
+    approved_for_production_promotion: boolean;
+    note: string;
+  } | null;
+  snapshot: {
+    fuel_type: string;
+    target_date: string;
+    as_of_date: string;
+    vat: TaxComponentSnapshot;
+    ept: TaxComponentSnapshot;
+    sct: TaxComponentSnapshot;
+    import_duty_mfn: TaxComponentSnapshot;
+    import_duty_weighted: TaxComponentSnapshot;
+  };
+}
+
+export interface TaxHistoryItem {
+  policy_id: string | null;
+  fuel_type: string;
+  tax_type: string;
+  import_tax_regime: string;
+  tax_rate: number | null;
+  tax_amount: number | null;
+  tax_unit: string | null;
+  tax_status: string;
+  verification_status: string;
+  effective_from: string | null;
+  effective_to: string | null;
+  published_date: string | null;
+  document_number: string | null;
+  source_url: string | null;
+}
+
+export interface TaxHistoryResponse {
+  tax_engine_version: string;
+  product_id: string;
+  count: number;
+  policies: TaxHistoryItem[];
+}
+
+export interface CrudeOilMarketResponse {
+  provider: string;
+  instrument_type: string;
+  brent_series_id: string;
+  wti_series_id: string;
+  unit: string;
+  latest: {
+    brent_spot: number | null;
+    brent_date: string | null;
+    wti_spot: number | null;
+    wti_date: string | null;
+    brent_wti_spread: number | null;
+    usd_vnd: number | null;
+    fx_date: string | null;
+  };
+  count: number;
+  series: Array<{
+    date: string;
+    brent_spot: number | null;
+    wti_spot: number | null;
+    brent_wti_spread: number | null;
+    usd_vnd: number | null;
+  }>;
+}
+
+export interface TaxScenarioRequest {
+  scenario_name?: string;
+  product_id: string;
+  target_date: string;
+  as_of_date?: string | null;
+  baseline_forecast_vnd: number;
+  hypothetical_vat_rate?: number | null;
+  hypothetical_ept_amount?: number | null;
+  hypothetical_sct_rate?: number | null;
+  hypothetical_import_duty_rate?: number | null;
+  cif_vnd?: number | null;
+  cif_plus_import_duty_vnd?: number | null;
+}
+
+export interface TaxScenarioResponse {
+  scenario_name: string;
+  is_hypothetical_scenario: boolean;
+  fuel_type: string;
+  target_date: string;
+  baseline_forecast_vnd: number;
+  estimated_incremental_impact_vnd: number;
+  adjusted_forecast_vnd: number;
+  hypothetical_policy: Record<string, number | null>;
+  applied_assumptions: string[];
+  missing_inputs: string[];
+  verification_status: string;
+}

@@ -43,7 +43,7 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "repository_dispatch" ]; then
             python3 - <<'PY'
           import json, os, sys
-          allowed = {"brent", "fx", "domestic_fuel"}
+          allowed = {"brent", "wti", "fx", "domestic_fuel"}
           raw = os.environ.get("CHANGED_SOURCES", "[]")
           sources = json.loads(raw) if raw and raw != "null" else []
           if not isinstance(sources, list) or not sources:

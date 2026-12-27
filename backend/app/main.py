@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import csv
 import logging
 import os
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -276,6 +279,95 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                 else None
             ),
             "snapshot": snap.to_dict(),
+        }
+
+    @app.get("/api/v1/tax-history/{product_id}", tags=["Tax Policy V2"])
+    def get_tax_policy_history(
+        product_id: str,
+        tax_type: str | None = Query(default=None, description="Optional filter: VAT, EPT, SCT, IMPORT_DUTY"),
+    ) -> dict[str, Any]:
+        csv_path = Path("data/processed/taxes/tax_policy_history.csv")
+        if not csv_path.is_file():
+            raise HTTPException(status_code=503, detail="Historical tax policy dataset unavailable.")
+        rows: list[dict[str, Any]] = []
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                if r.get("fuel_type") != product_id:
+                    continue
+                if tax_type and r.get("tax_type") != tax_type.upper():
+                    continue
+                rows.append({
+                    "policy_id": r.get("policy_id"),
+                    "fuel_type": r.get("fuel_type"),
+                    "tax_type": r.get("tax_type"),
+                    "import_tax_regime": r.get("import_tax_regime") or "N/A",
+                    "tax_rate": float(r["tax_rate"]) if (r.get("tax_rate") or "").strip() else None,
+                    "tax_amount": float(r["tax_amount"]) if (r.get("tax_amount") or "").strip() else None,
+                    "tax_unit": r.get("tax_unit") or None,
+                    "tax_status": r.get("tax_status") or "unverified",
+                    "verification_status": r.get("verification_status") or "unverified",
+                    "effective_from": r.get("effective_from") or None,
+                    "effective_to": r.get("effective_to") or None,
+                    "published_date": r.get("published_date") or r.get("issued_date") or None,
+                    "document_number": r.get("document_number") or None,
+                    "source_url": r.get("source_url") or None,
+                })
+        rows.sort(key=lambda x: (x["tax_type"] or "", x["effective_from"] or ""))
+        return {
+            "tax_engine_version": TAX_ENGINE_VERSION,
+            "product_id": product_id,
+            "count": len(rows),
+            "policies": rows,
+        }
+
+    @app.get("/api/v1/market/crude-oil", tags=["Market"])
+    def get_crude_oil_market(
+        limit: int = Query(default=365, ge=7, le=3500),
+    ) -> dict[str, Any]:
+        daily_path = Path("data/processed/crude_oil_daily.csv")
+        if not daily_path.is_file():
+            raise HTTPException(status_code=503, detail="Crude oil daily dataset unavailable.")
+        series: list[dict[str, Any]] = []
+        with daily_path.open("r", encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                b = float(r["brent_price"]) if (r.get("brent_price") or "").strip() else None
+                w = float(r["wti_price"]) if (r.get("wti_price") or "").strip() else None
+                fx = float(r["usd_vnd"]) if (r.get("usd_vnd") or "").strip() else None
+                sp = float(r["brent_wti_spread"]) if (r.get("brent_wti_spread") or "").strip() else None
+                if b is None and w is None:
+                    continue
+                series.append({
+                    "date": r["date"],
+                    "brent_spot": b,
+                    "wti_spot": w,
+                    "brent_wti_spread": sp,
+                    "usd_vnd": fx,
+                })
+        sliced = series[-limit:]
+        latest_brent = next((x for x in reversed(series) if x["brent_spot"] is not None), None)
+        latest_wti = next((x for x in reversed(series) if x["wti_spot"] is not None), None)
+        latest_fx = next((x for x in reversed(series) if x["usd_vnd"] is not None), None)
+        return {
+            "provider": "EIA/FRED Official Spot",
+            "instrument_type": "spot",
+            "brent_series_id": "DCOILBRENTEU",
+            "wti_series_id": "DCOILWTICO",
+            "unit": "USD/barrel",
+            "latest": {
+                "brent_spot": latest_brent["brent_spot"] if latest_brent else None,
+                "brent_date": latest_brent["date"] if latest_brent else None,
+                "wti_spot": latest_wti["wti_spot"] if latest_wti else None,
+                "wti_date": latest_wti["date"] if latest_wti else None,
+                "brent_wti_spread": (
+                    round(latest_brent["brent_spot"] - latest_wti["wti_spot"], 4)
+                    if (latest_brent and latest_wti and latest_brent["brent_spot"] is not None and latest_wti["wti_spot"] is not None)
+                    else None
+                ),
+                "usd_vnd": latest_fx["usd_vnd"] if latest_fx else None,
+                "fx_date": latest_fx["date"] if latest_fx else None,
+            },
+            "count": len(sliced),
+            "series": sliced,
         }
 
     @app.post("/api/v1/tax-scenario", tags=["Tax Policy V2"])

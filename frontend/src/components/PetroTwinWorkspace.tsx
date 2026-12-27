@@ -38,6 +38,7 @@ import type {
   StatusResponse,
 } from "@/lib/types";
 import { MarketTerminalView } from "./MarketTerminalView";
+import { TaxIntelligenceSection } from "./TaxIntelligenceSection";
 import { MetricCard } from "./MetricCard";
 import {
   MLOpsMonitoringView,
@@ -1150,28 +1151,46 @@ export function PetroTwinWorkspace() {
                       </div>
                     </details>
                   </div>
+                  <TaxIntelligenceSection
+                    mode="overview"
+                    productId={selectedProduct}
+                    locale={locale}
+                  />
                 </section>
               )}
 
               {/* 02 · MARKET TRADING TERMINAL */}
               {section === "market" && (
-                <MarketTerminalView
-                  selectedProduct={selectedProduct}
-                  onSelectProduct={setSelectedProduct}
-                  productsData={productsData}
-                  official={historyData?.official_actuals ?? []}
-                  forecasts={historyData?.continuous_forecasts ?? []}
-                  activeForecast={activeForecast}
-                  forecastBatch={forecastBatch}
-                  unitCode={selectedUnit}
-                  locale={locale}
-                  theme={theme}
-                />
+                <div className="space-y-4">
+                  <MarketTerminalView
+                    selectedProduct={selectedProduct}
+                    onSelectProduct={setSelectedProduct}
+                    productsData={productsData}
+                    official={historyData?.official_actuals ?? []}
+                    forecasts={historyData?.continuous_forecasts ?? []}
+                    activeForecast={activeForecast}
+                    forecastBatch={forecastBatch}
+                    unitCode={selectedUnit}
+                    locale={locale}
+                    theme={theme}
+                  />
+                  <TaxIntelligenceSection
+                    mode="market"
+                    productId={selectedProduct}
+                    locale={locale}
+                  />
+                </div>
               )}
 
               {/* 03 · PRICE FORECAST (Unified Liquid Glass Panel & WebGL2 Controls) */}
               {section === "forecast" && (
                 <section className="space-y-4">
+                  <TaxIntelligenceSection
+                    mode="forecast"
+                    productId={selectedProduct}
+                    locale={locale}
+                    baselineForecastPrice={activeForecast?.scenario_no_bog.predicted_price ?? null}
+                  />
                   {/* Execution Parameters (Optional Brent/FX Overrides + persist_to_log) */}
                   <div className="glass-panel rounded-2xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
