@@ -23,6 +23,7 @@ from typing import Any
 import requests
 
 from petrotwin.collectors import brent as brent_collector
+from petrotwin.collectors import wti as wti_collector
 from petrotwin.collectors import comeco as comeco_collector
 from petrotwin.collectors import fx as fx_collector
 from petrotwin.collectors.locks import file_lock
@@ -35,7 +36,7 @@ DEFAULT_STATE_BRANCH = "state/detector"
 DEFAULT_STATE_REPO_FILE = "source_fingerprints.json"
 BRENT_START_DATE = "2018-08-22"
 DEFAULT_MAX_AGE_DAYS = 7
-VALID_SOURCE_IDS = frozenset({"brent", "fx", "domestic_fuel"})
+VALID_SOURCE_IDS = frozenset({"brent", "wti", "fx", "domestic_fuel"})
 
 
 def _utcnow_iso() -> str:
@@ -494,8 +495,37 @@ def check_domestic_fuel_source(
         return SourceCheckResult("domestic_fuel", ok=False, error=str(exc))
 
 
+def check_wti_source(timeout: int = 20) -> SourceCheckResult:
+    """Check EIA/FRED WTI Spot (DCOILWTICO) for new observations."""
+    try:
+        resp = requests.get(wti_collector.FRED_CSV_URL, timeout=timeout)
+        resp.raise_for_status()
+        lines = [line.strip() for line in resp.text.splitlines() if line.strip()]
+        if len(lines) < 2:
+            return SourceCheckResult("wti", ok=False, error="empty_fred_wti_response")
+        latest_date, latest_val = None, None
+        for line in reversed(lines[1:]):
+            parts = line.split(",")
+            if len(parts) >= 2 and parts[1] not in ("", "."):
+                latest_date, latest_val = parts[0], parts[1]
+                break
+        if not latest_date or not latest_val:
+            return SourceCheckResult("wti", ok=False, error="malformed_fred_wti_csv")
+        fp = compute_content_fingerprint({"source": "wti", "date": latest_date, "value": latest_val})
+        return SourceCheckResult(
+            source_id="wti",
+            ok=True,
+            fingerprint=fp,
+            latest_date=latest_date,
+            summary=f"WTI Spot (DCOILWTICO) latest={latest_date} value={latest_val}",
+        )
+    except (requests.RequestException, ValueError, OSError) as exc:
+        return SourceCheckResult("wti", ok=False, error=str(exc))
+
+
 DEFAULT_SOURCE_CHECKERS: dict[str, Callable[[], SourceCheckResult]] = {
     "brent": check_brent_source,
+    "wti": check_wti_source,
     "fx": check_fx_source,
     "domestic_fuel": check_domestic_fuel_source,
 }
