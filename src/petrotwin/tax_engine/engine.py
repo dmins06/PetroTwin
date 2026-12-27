@@ -22,7 +22,7 @@ from petrotwin.tax_engine.models import (
     TaxPolicySnapshot,
     TaxScenarioResult,
 )
-from petrotwin.taxes import TaxPolicyRepository
+from petrotwin.taxes.temporal import TaxPolicyRepository
 
 TAX_ENGINE_VERSION = "petrotwin-tax-engine-v2.0.0"
 DEFAULT_TAX_POLICY_CSV = Path("data/processed/taxes/tax_policy_history.csv")

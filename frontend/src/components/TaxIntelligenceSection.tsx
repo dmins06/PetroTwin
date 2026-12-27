@@ -174,6 +174,7 @@ export function TaxIntelligenceSection({
   const [localError, setLocalError] = useState<string | null>(null);
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<TimeRange>("ALL");
+  const [crudeChartMode, setCrudeChartMode] = useState<"brent_wti" | "wti" | "spread">("brent_wti");
 
   // Tax What-If Simulator state
   const [hypVat, setHypVat] = useState<string>("10");
@@ -460,6 +461,120 @@ export function TaxIntelligenceSection({
                 <div className="font-mono text-[10px] text-slate-400">{crudeOil.latest.fx_date ?? "—"}</div>
               </div>
             </div>
+
+            {/* Interactive Brent & WTI Spot Chart */}
+            {crudeOil.series.length > 1 && (() => {
+              const pts = crudeOil.series.filter((p) =>
+                crudeChartMode === "wti"
+                  ? p.wti_spot !== null
+                  : crudeChartMode === "spread"
+                    ? p.brent_wti_spread !== null
+                    : p.brent_spot !== null || p.wti_spot !== null
+              );
+              if (pts.length < 2) return null;
+              const w = 680;
+              const h = 175;
+              const padL = 48;
+              const padR = 14;
+              const padT = 14;
+              const padB = 24;
+              const allVals: number[] = [];
+              pts.forEach((p) => {
+                if (crudeChartMode === "spread" && p.brent_wti_spread !== null) allVals.push(p.brent_wti_spread);
+                else {
+                  if (crudeChartMode === "brent_wti" && p.brent_spot !== null) allVals.push(p.brent_spot);
+                  if (p.wti_spot !== null) allVals.push(p.wti_spot);
+                }
+              });
+              const minV = Math.min(...allVals);
+              const maxV = Math.max(...allVals, minV + 1);
+              const xAt = (i: number) => padL + (i / (pts.length - 1)) * (w - padL - padR);
+              const yAt = (v: number) => padT + ((maxV - v) / (maxV - minV)) * (h - padT - padB);
+              const brentLine = pts
+                .map((p, i) => (p.brent_spot !== null ? `${xAt(i).toFixed(1)},${yAt(p.brent_spot).toFixed(1)}` : null))
+                .filter(Boolean)
+                .join(" ");
+              const wtiLine = pts
+                .map((p, i) => (p.wti_spot !== null ? `${xAt(i).toFixed(1)},${yAt(p.wti_spot).toFixed(1)}` : null))
+                .filter(Boolean)
+                .join(" ");
+              const spreadLine = pts
+                .map((p, i) => (p.brent_wti_spread !== null ? `${xAt(i).toFixed(1)},${yAt(p.brent_wti_spread).toFixed(1)}` : null))
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <div className="mt-4 rounded-xl border border-slate-200/70 bg-white/40 p-3 dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 text-[11px] font-medium">
+                      {crudeChartMode !== "spread" && (
+                        <>
+                          {crudeChartMode === "brent_wti" && (
+                            <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400">
+                              <span className="h-2 w-2 rounded-full bg-sky-500" /> Brent Spot
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500" /> WTI Spot
+                          </span>
+                        </>
+                      )}
+                      {crudeChartMode === "spread" && (
+                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                          <span className="h-2 w-2 rounded-full bg-amber-500" /> Brent − WTI Spread (USD/bbl)
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex gap-1">
+                      {(
+                        [
+                          ["brent_wti", "Brent vs WTI"],
+                          ["wti", "WTI Spot"],
+                          ["spread", "Spread"],
+                        ] as const
+                      ).map(([mKey, mLbl]) => (
+                        <button
+                          key={mKey}
+                          type="button"
+                          onClick={() => setCrudeChartMode(mKey)}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                            crudeChartMode === mKey
+                              ? "bg-sky-600 text-white"
+                              : "border border-slate-200/80 text-slate-600 dark:border-white/10 dark:text-[#848E9C]"
+                          }`}
+                        >
+                          {mLbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 h-44 w-full" role="img" aria-label="Brent and WTI Crude Oil Spot Chart">
+                    <line x1={padL} y1={padT} x2={padL} y2={h - padB} stroke="currentColor" strokeOpacity={0.2} />
+                    <line x1={padL} y1={h - padB} x2={w - padR} y2={h - padB} stroke="currentColor" strokeOpacity={0.2} />
+                    <text x={4} y={padT + 8} fontSize={9} fill="currentColor" opacity={0.65}>
+                      ${maxV.toFixed(1)}
+                    </text>
+                    <text x={4} y={h - padB} fontSize={9} fill="currentColor" opacity={0.65}>
+                      ${minV.toFixed(1)}
+                    </text>
+                    {crudeChartMode === "brent_wti" && (
+                      <polyline fill="none" stroke="#0EA5E9" strokeWidth={1.8} points={brentLine} />
+                    )}
+                    {crudeChartMode !== "spread" && (
+                      <polyline fill="none" stroke="#10B981" strokeWidth={2} points={wtiLine} />
+                    )}
+                    {crudeChartMode === "spread" && (
+                      <polyline fill="none" stroke="#F59E0B" strokeWidth={2} points={spreadLine} />
+                    )}
+                    <text x={padL} y={h - 6} fontSize={9} fill="currentColor" opacity={0.65}>
+                      {pts[0].date}
+                    </text>
+                    <text x={w - padR - 58} y={h - 6} fontSize={9} fill="currentColor" opacity={0.65}>
+                      {pts[pts.length - 1].date}
+                    </text>
+                  </svg>
+                </div>
+              );
+            })()}
           </div>
         )}
 

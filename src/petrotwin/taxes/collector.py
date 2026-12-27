@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 from typing import Any
 
 import requests
-from bs4 import BeautifulSoup
+try:
+    from bs4 import BeautifulSoup
+except ImportError:  # pragma: no cover - optional collectors extra not required for API serving
+    BeautifulSoup = None  # type: ignore[assignment]
 
 logger = logging.getLogger("petrotwin.taxes.collector")
 
