@@ -24,10 +24,16 @@ data/raw/*
 !data/raw/usd_vnd_rates.csv
 !data/raw/data_price_petro.csv
 !data/raw/comeco_fuel_prices.csv
+!data/raw/taxes/
+!data/raw/taxes/*.csv
 data/interim/**
 !data/interim/README.md
 data/processed/**
 !data/processed/README.md
+!data/processed/taxes/
+!data/processed/taxes/tax_policy_history.csv
+!data/processed/taxes/fuel_cycle_tax_rates.csv
+!data/processed/taxes/coverage_report.json
 artifacts/**
 !artifacts/models/
 !artifacts/models/registry.json
