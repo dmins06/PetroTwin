@@ -134,3 +134,34 @@ def test_tidb_v2_migrations_are_idempotent_and_non_destructive() -> None:
         assert "CREATE TABLE IF NOT EXISTS" in sql
         assert "DROP TABLE" not in sql
         assert "TRUNCATE" not in sql
+
+
+def test_v2_tax_history_crude_oil_and_status_endpoints_and_mlops_config() -> None:
+    import yaml
+
+    mlops = yaml.safe_load((REPO_ROOT / "configs/mlops.yaml").read_text(encoding="utf-8"))
+    assert "fallback_model_role" not in mlops["package"]
+    assert mlops["package"]["default_model_role"] == "primary"
+    assert mlops["package"]["state_update_strategy"] == "W4_fixed_state_update"
+    assert "wti" in mlops["trigger"]["watched_sources"]
+
+    with TestClient(app) as client:
+        st = client.get("/status")
+        assert st.status_code == 200
+        assert "health" in st.json()
+
+        hist = client.get("/api/v1/tax-history/gasoline_ron95_iii")
+        assert hist.status_code == 200
+        hbody = hist.json()
+        assert hbody["count"] > 10
+        assert any(p["tax_type"] == "VAT" for p in hbody["policies"])
+        assert any(p["tax_type"] == "EPT" for p in hbody["policies"])
+
+        crude = client.get("/api/v1/market/crude-oil", params={"limit": 30})
+        assert crude.status_code == 200
+        cbody = crude.json()
+        assert cbody["instrument_type"] == "spot"
+        assert cbody["brent_series_id"] == "DCOILBRENTEU"
+        assert cbody["wti_series_id"] == "DCOILWTICO"
+        assert cbody["latest"]["brent_spot"] is not None
+        assert cbody["latest"]["wti_spot"] is not None
