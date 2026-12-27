@@ -30,6 +30,7 @@ from petrotwin.tax_engine import DEFAULT_TAX_POLICY_CSV, TAX_ENGINE_VERSION, Tax
 V1_PACKAGE_DIR = Path("artifacts/models/petrotwin-m4-v1")
 V2_PACKAGE_DIR = Path("artifacts/models/petrotwin-v2")
 RESEARCH_REPORT_PATH = Path("reports/v2_sarimax/v2_research_report.json")
+WINDOW_SELECTION_PATH = Path("reports/v2_sarimax/window_optimization/champion_selection.json")
 
 
 def _sha256(path: Path) -> str:
@@ -59,6 +60,11 @@ def build_v2_candidate_package(
     preserve BOG artifacts byte-for-byte, and emit verified V2 candidate package."""
     report = json.loads(research_report_path.read_text(encoding="utf-8"))
     selected_configs: dict[str, dict[str, Any]] = report["selected_v2_configs"]
+    window_sel: dict[str, Any] = (
+        json.loads(WINDOW_SELECTION_PATH.read_text(encoding="utf-8")).get("champion_per_fuel_val_selected", {})
+        if WINDOW_SELECTION_PATH.is_file()
+        else {}
+    )
 
     tr_df = pd.read_csv(gold_dir / "unified_training_dataset.csv")
     va_df = pd.read_csv(gold_dir / "unified_validation_dataset.csv")
@@ -120,12 +126,23 @@ def build_v2_candidate_package(
             if abs(fc1 - fc2) > 1e-6:
                 raise RuntimeError(f"Roundtrip mismatch for {prod}: {fc1} vs {fc2}")
 
+            win_meta = window_sel.get(prod, {})
             fitted_products_meta[prod] = {
                 "artifact": f"sarimax/{prod}.joblib",
+                "model_version": "sarimax-v2",
+                "fuel_type": prod,
                 "order": list(order),
                 "seasonal_order": [0, 0, 0, 0],
                 "exog_cols": exog_cols,
                 "ablation_id": cfg["ablation_id"],
+                "training_window_type": win_meta.get("window_type", "fixed_state_update"),
+                "training_window_size": win_meta.get("window_size"),
+                "refit_strategy": win_meta.get("selected_strategy", "W4_fixed_state_update"),
+                "forecast_horizon": 1,
+                "training_cutoff": "2026-01-01",
+                "dataset_version": report["dataset_id"],
+                "tax_engine_version": TAX_ENGINE_VERSION,
+                "verification_status": "verified_roundtrip",
                 "training_n": int(len(sub)),
                 "converged": bool(res.mle_retvals.get("converged", True)),
                 "aic": round(float(res.aic), 2),
