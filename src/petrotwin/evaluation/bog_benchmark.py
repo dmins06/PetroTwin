@@ -546,7 +546,7 @@ def run_bog_benchmark(config_path=DEFAULT_CONFIG):
     price_predictions = pd.read_csv(price_path)
 
     price_predictions = price_predictions.loc[
-        price_predictions["model_name"].eq("xgboost_tuned")
+        price_predictions["model_name"].eq("sarimax_tuned")
     ].copy()
 
     price_predictions = normalize_times(price_predictions)
@@ -628,7 +628,7 @@ def run_bog_benchmark(config_path=DEFAULT_CONFIG):
 
             scenarios["mode"] = mode
             scenarios["fold_id"] = str(split.fold_id)
-            scenarios["price_model_name"] = "xgboost_tuned"
+            scenarios["price_model_name"] = "sarimax_tuned"
             scenarios["bog_model_name"] = config["model_name"]
             scenarios["dataset_run_id"] = run_id
 

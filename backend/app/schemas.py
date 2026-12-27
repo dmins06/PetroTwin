@@ -38,9 +38,9 @@ class ForecastRequest(BaseModel):
         default=None,
         description="Observation date (YYYY-MM-DD) for USD/VND rate.",
     )
-    model_role: Literal["primary", "backup"] = Field(
+    model_role: Literal["primary"] = Field(
         default="primary",
-        description="Model role: 'primary' (SARIMAX tuned) or 'backup' (XGBoost tuned).",
+        description="Model role: 'primary' (SARIMAX — sole active forecasting algorithm in PetroTwin V2).",
     )
     persist_to_log: bool = Field(
         default=True,

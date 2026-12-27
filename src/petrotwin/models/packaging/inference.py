@@ -6,9 +6,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from petrotwin.models.explainability import (
-    XGBoostSHAPExplainer,
-)
 from petrotwin.models.packaging.loader import (
     LoadedModelPackage,
 )
@@ -139,9 +136,11 @@ class PackageInference:
         role: str = "primary",
     ) -> pd.DataFrame:
 
-        if role not in {"primary", "backup"}:
+        if role != "primary":
             raise ValueError(
-                f"Unsupported price model role: {role}"
+                f"Unsupported price model role: {role!r}. "
+                "PetroTwin V2 uses a SARIMAX-only architecture ('primary' only); "
+                "legacy XGBoost 'backup' role has been retired."
             )
 
         inputs = self.prepare_price_inputs(data)
@@ -314,30 +313,17 @@ class PackageInference:
         self,
         data: pd.DataFrame,
         *,
-        role: str = "backup",
+        role: str = "primary",
         enforce_final_test_lock: bool = True,
     ):
-        if role not in {"primary", "backup"}:
-            raise ValueError(f"Unsupported explain model role: {role}")
-
-        role_meta = self.package.manifest["models"].get(role, {})
-        model_family = str(role_meta.get("model_family", "")).lower()
-        if model_family != "xgboost":
-            raise RuntimeError(
-                f"TreeSHAP attribution is only valid for XGBoost models and cannot be applied to "
-                f"role='{role}' (model_family='{model_family or 'unknown'}'). "
-                "Model-native attribution for this model family is not available."
+        if role != "primary":
+            raise ValueError(
+                f"Unsupported explain model role: {role!r}. "
+                "Legacy XGBoost 'backup' role has been retired in PetroTwin V2."
             )
-
-        inputs = self.prepare_price_inputs(data)
-
-        if self._explainer is None:
-            xgb_model = self.package.get_model(role)
-            self._explainer = XGBoostSHAPExplainer(xgb_model)
-
-        return self._explainer.explain(
-            inputs,
-            enforce_final_test_lock=enforce_final_test_lock,
+        raise RuntimeError(
+            "TreeSHAP attribution was retired alongside XGBoost in PetroTwin V2. "
+            "Model-native attribution for SARIMAX ('primary') is not available."
         )
 
     def run_market_scenarios(
@@ -347,10 +333,10 @@ class PackageInference:
         role: str = "primary",
     ) -> pd.DataFrame:
 
-        if role not in {"primary", "backup"}:
-
+        if role != "primary":
             raise ValueError(
-                f"Unsupported scenario model role: {role}"
+                f"Unsupported scenario model role: {role!r}. "
+                "PetroTwin V2 uses a SARIMAX-only architecture ('primary' only)."
             )
 
         inputs = self.prepare_price_inputs(data)

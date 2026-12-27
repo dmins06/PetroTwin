@@ -106,7 +106,7 @@ export function PetroTwinWorkspace() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<string>(TARGET_PRODUCTS[1]);
-  const [modelRole, setModelRole] = useState<"primary" | "backup">("primary");
+  const modelRole = "primary" as const;
   const [brentOverride, setBrentOverride] = useState<string>("");
   const [fxOverride, setFxOverride] = useState<string>("");
   const [brentShock, setBrentShock] = useState<number>(0);
@@ -494,9 +494,7 @@ export function PetroTwinWorkspace() {
                   <span className="hidden text-slate-300 dark:text-[#2B3139] lg:inline">·</span>
                   <span className="hidden font-mono text-[11px] text-slate-500 dark:text-[#848E9C] lg:inline">
                     {activeForecast?.scenario_no_bog.model_version ??
-                      (modelRole === "primary"
-                        ? (health?.primary_model_version ?? "SARIMAX")
-                        : (health?.backup_model_version ?? "XGBoost"))}
+                      (health?.primary_model_version ?? "SARIMAX")}
                   </span>
                   {lastUpdated && (
                     <>
@@ -525,19 +523,11 @@ export function PetroTwinWorkspace() {
                 className="!w-56 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
               />
 
-              {/* Liquid Glass Model Selector Dropdown (morphing WebGL2 glass popup) */}
-              <GlassSelect
-                label={<span className="sr-only">{t.selectModelAria}</span>}
-                value={modelRole}
-                onValueChange={(v) => {
-                  if (v === "primary" || v === "backup") setModelRole(v);
-                }}
-                options={[
-                  { value: "primary", label: t.modelPrimary },
-                  { value: "backup", label: t.modelBackup },
-                ]}
-                className="!w-52 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
-              />
+              {/* SARIMAX-only active forecasting engine indicator (PetroTwin V2) */}
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/60 px-3 font-mono text-xs font-medium text-slate-700 backdrop-blur-md dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-[#EAECEF]">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                {t.modelPrimary}
+              </span>
 
               {/* Liquid Glass Language Switcher (VI | EN) — overflow-visible per skill rule */}
               <div className="overflow-visible">
@@ -874,9 +864,7 @@ export function PetroTwinWorkspace() {
                           <div className="flex items-center justify-between">
                             <dt className="text-slate-500 dark:text-[#848E9C]">{t.modelLabel}</dt>
                             <dd className="font-mono font-medium text-slate-900 dark:text-[#EAECEF]">
-                              {modelRole === "primary"
-                                ? (health?.primary_model_version ?? "SARIMAX")
-                                : (health?.backup_model_version ?? "XGBoost")}
+                              {health?.primary_model_version ?? "SARIMAX"}
                             </dd>
                           </div>
                           <div className="flex items-center justify-between">

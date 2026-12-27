@@ -20,7 +20,6 @@ from petrotwin.evaluation.splits import (
     iter_validation_splits,
 )
 
-from petrotwin.models.xgboost import XGBoostModel
 from petrotwin.models.sarimax import SARIMAXModel
 from petrotwin.models.bog import BOGScenarioEstimator
 
@@ -58,7 +57,6 @@ KEY_COLUMNS = [
 ]
 
 MODEL_CLASSES = {
-    "xgboost_tuned": XGBoostModel,
     "sarimax_tuned": SARIMAXModel,
 }
 
@@ -294,17 +292,15 @@ def validate_baseline(predictions, reference):
 
 def create_model(config, model_name):
 
-    if model_name == "xgboost_tuned":
-        path = config["inputs"]["xgboost_config"]
-    elif model_name == "sarimax_tuned":
+    if model_name == "sarimax_tuned":
         path = config["inputs"]["sarimax_config"]
     else:
-        raise ValueError(f"Unsupported model: {model_name}")
+        raise ValueError(
+            f"Unsupported model: {model_name}. PetroTwin V2 is SARIMAX-only."
+        )
 
     if model_name == config["model"]["primary_model"]:
         expected_version = config["model"]["model_version"]
-    elif model_name == config["model"]["backup_model"]:
-        expected_version = config["model"]["backup_model_version"]
     else:
         raise ValueError(f"Model not in config roles: {model_name}")
 

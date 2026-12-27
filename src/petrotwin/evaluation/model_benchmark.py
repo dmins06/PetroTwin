@@ -1,5 +1,5 @@
 
-"""SARIMAX and XGBoost validation benchmark for PetroTwin M4 T30."""
+"""SARIMAX validation benchmark for PetroTwin V2."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ import numpy as np
 import pandas as pd
 import sklearn
 import statsmodels
-import xgboost
 
 from petrotwin.evaluation.metrics import (
     compute_regression_metrics,
@@ -29,7 +28,6 @@ from petrotwin.models.market_alignment import (
 )
 
 from petrotwin.models.sarimax import SARIMAXModel
-from petrotwin.models.xgboost import XGBoostModel
 
 
 DEFAULT_RUN_ID = "28b22922e761cb08a8d8"
@@ -43,13 +41,11 @@ EXPECTED_TRAIN_COUNTS = {
 
 MODEL_CLASSES = {
     "sarimax": SARIMAXModel,
-    "xgboost": XGBoostModel,
 }
 
 CONFIG_PATHS = {
     "validation": Path("configs/validation.yaml"),
     "sarimax": Path("configs/sarimax.yaml"),
-    "xgboost": Path("configs/xgboost.yaml"),
 }
 
 FUEL_OIL_PRODUCT = "fuel_oil_35s"
@@ -391,21 +387,6 @@ def run_model_benchmark(
                         model.fit_failures_
                     )
 
-                elif model_name == "xgboost":
-
-                    diagnostics["feature_count"] = len(
-                        model.input_feature_names_
-                    )
-
-                    diagnostics["feature_names"] = (
-                        model.input_feature_names_.copy()
-                    )
-
-                    diagnostics["boosted_trees"] = (
-                        model.model_.get_booster()
-                        .num_boosted_rounds()
-                    )
-
                 predictions = (
                     model.predict_walk_forward(
                         split.eval_df
@@ -660,7 +641,6 @@ def run_model_benchmark(
             "numpy": np.__version__,
             "scikit_learn": sklearn.__version__,
             "statsmodels": statsmodels.__version__,
-            "xgboost": xgboost.__version__,
         },
         "limitations": [
             "Historical market available_at is unavailable.",
