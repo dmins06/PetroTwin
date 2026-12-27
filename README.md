@@ -113,8 +113,7 @@ The platform combines a Unified Bronze–Silver–Gold data pipeline, a SARIMAX-
   <img src="https://img.shields.io/badge/Pandas-111111?style=flat-square&logo=pandas&logoColor=white" alt="Pandas" />
   <img src="https://img.shields.io/badge/Scikit--learn-111111?style=flat-square&logo=scikitlearn&logoColor=white" alt="Scikit-learn" />
   <img src="https://img.shields.io/badge/SARIMAX-111111?style=flat-square" alt="SARIMAX" />
-  <img src="https://img.shields.io/badge/SARIMAX-111111?style=flat-square" alt="SARIMAX" />
-  <img src="https://img.shields.io/badge/SHAP-111111?style=flat-square" alt="SHAP" />
+  <img src="https://img.shields.io/badge/Rule--Based%20Tax%20Engine-111111?style=flat-square" alt="Tax Policy Engine" />
 </p>
 
 **DATABASE, AUTOMATION & CLOUD**
@@ -135,11 +134,21 @@ The platform combines a Unified Bronze–Silver–Gold data pipeline, a SARIMAX-
 
 The lightweight `petrotwin-detect.yml` workflow runs on a schedule and can also be started manually.
 
-It checks configured data sources, including:
+It checks configured data sources across the 8 PetroTwin V2 data groups:
 
 - Domestic fuel announcements collected from COMECO.
-- Brent crude observations from FRED/EIA.
-- USD/VND reference-rate observations from SBV/Algolab.
+- Brent Spot (`DCOILBRENTEU`) & WTI Spot (`DCOILWTICO`) from EIA/FRED.
+- USD/VND central reference-rate observations from SBV/Algolab.
+- Historical statutory fuel tax policies (VAT, Environmental Protection Tax, Special Consumption Tax, Import Duty) from official Government Portal sources (`vanban.chinhphu.vn`).
+
+### V2 Unified Architecture & Measured Performance
+
+- **Bronze → Silver → Gold Pipeline (`src/petrotwin/unified/`):** Deterministic, byte-for-byte reproducible Gold datasets (`dataset_id = d15f0bcb467f88f56f75`) enforcing `available_at <= forecast_cutoff`.
+- **SARIMAX-Only Price Forecasting + Preserved BOG + Rule-Based Tax Policy Engine:**
+  - Locked 2026 test (`n = 218`): `SARIMAX V2 + Tax Policy Engine (Method B)` achieves **MAE 1,241.74 VND/L** (-5.5% vs Champion V1 `1,313.56`, -14.5% vs Naive Persistence `1,451.70`) and **70.64% directional accuracy**; on Decision `482/QĐ-TTg` tax transitions (`n = 8`), MAE drops **-19.4%** (`2,541.19 → 2,048.43 VND/L`) with `0.00 VND` distortion on unchanged cycles (`n = 210`).
+  - Existing BOG Logistic Regression (`bog_probability.joblib`) and BOG Median Scenario (`bog_scenario.joblib`) remain preserved byte-for-byte.
+  - FastAPI health probes separated into `/live` (process liveness), `/health` (dependency status, HTTP 200 `degraded` on freshness errors), and `/ready` (strict HTTP 503 when dependencies/package are not ready).
+  - Full empirical benchmark & Tax Engine design: [V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md](docs/V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md).
 
 The detector computes content fingerprints and compares them with published source state. It does not dispatch a full update when the source data is unchanged.
 

@@ -2,6 +2,14 @@
 
 All notable changes to PetroTwin are documented in this file.
 
+## [2.0.0-rc2] - 2026-12-28 (Branch: `feat/v2-historical-tax-data`)
+
+### Added — Tax Policy Engine, SARIMAX V2 Optimization & Candidate Package
+- **Rule-Based Tax Policy Engine (`src/petrotwin/tax_engine/`):** Implemented `TaxPolicyEngine` (`petrotwin-tax-engine-v2.0.0`) with Policy Resolver, Method A vs Method B Decomposition Feasibility assessment, Method B Incremental Policy Delta Calculator (strict anti-double-counting `delta = 0` when unchanged; never substitutes MFN for unverified `weighted_average_actual`; flags unobserved SCT bases honestly), and Conditional Tax What-If Scenario Simulator.
+- **SARIMAX V2 Optimization & Ablation (`src/petrotwin/models/sarimax/v2_research.py`):** Completed train-only ADF/KPSS diagnostics, S0–S8 market feature ablation on validation (`S8` achieved `285.99 VND/L` vs `S4` `327.07` and `S0` `350.97`), per-product bounded `(p,d,q)` search, and one-shot locked 2026 test evaluation (`SARIMAX V2 + Tax Engine`: MAE `1,241.74 VND/L` overall, `-19.4%` MAE on Decision `482/QĐ-TTg` transitions, `0.00 VND` distortion on unchanged cycles).
+- **SARIMAX V2 Candidate Package (`artifacts/models/petrotwin-v2/`):** Built via `src/petrotwin/models/packaging/v2_builder.py` (`609,140 bytes`, `-39.6%` vs `petrotwin-m4-v1`), roundtrip-verified for all 5 eligible SARIMAX products, preserving `bog_probability.joblib` and `bog_scenario.joblib` byte-for-byte, with zero XGBoost artifacts.
+- **Testing & Docs:** Added `tests/unit/test_v2_tax_engine_and_sarimax.py` (**320 passed, 0 failed** across backend + V2 + BOG suite), authored `docs/V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md`, and synchronized `README.md` & `docs/MODEL_CARD.md`.
+
 ## [2.0.0-rc1] - 2026-12-27 (Branch: `feat/v2-historical-tax-data`)
 
 ### Changed — SARIMAX-Only Forecasting Architecture
