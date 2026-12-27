@@ -1,0 +1,384 @@
+{
+  "created_at_utc": "2026-12-27T17:36:02.550468+00:00",
+  "dataset_id": "d15f0bcb467f88f56f75",
+  "current_training_strategy_audit": {
+    "v2_research_py": "W4_fixed_state_update (fit once on dev, .append(refit=False) per step)",
+    "sarimax_model_py": "Per-fold fit + .append(refit=False) inside fold"
+  },
+  "selection_protocol": "Development/Validation ONLY (<= 2025-12-31); 2026 metrics are exploratory_retrospective_2026",
+  "champion_per_fuel_val_selected": {
+    "gasoline_ron95_iii": {
+      "selected_strategy": "W4_fixed_state_update",
+      "window_type": "fixed_state_update",
+      "window_size": null,
+      "refit_every": 0,
+      "val_mae": 276.3,
+      "val_rmse": 378.16,
+      "val_w4_mae": 276.3,
+      "dm_test_vs_w4_val": {
+        "n": 28,
+        "mean_diff_mae": 0.0,
+        "dm_stat": 0.0,
+        "p_value": 1.0,
+        "note": "identical_errors"
+      },
+      "order": [
+        0,
+        1,
+        0
+      ],
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ]
+    },
+    "gasoline_e5_ron92_ii": {
+      "selected_strategy": "W4_fixed_state_update",
+      "window_type": "fixed_state_update",
+      "window_size": null,
+      "refit_every": 0,
+      "val_mae": 250.67,
+      "val_rmse": 346.77,
+      "val_w4_mae": 250.67,
+      "dm_test_vs_w4_val": {
+        "n": 28,
+        "mean_diff_mae": 0.0,
+        "dm_stat": 0.0,
+        "p_value": 1.0,
+        "note": "identical_errors"
+      },
+      "order": [
+        0,
+        1,
+        0
+      ],
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ]
+    },
+    "diesel_005s_ii": {
+      "selected_strategy": "W4_fixed_state_update",
+      "window_type": "fixed_state_update",
+      "window_size": null,
+      "refit_every": 0,
+      "val_mae": 296.76,
+      "val_rmse": 399.33,
+      "val_w4_mae": 296.76,
+      "dm_test_vs_w4_val": {
+        "n": 28,
+        "mean_diff_mae": 0.0,
+        "dm_stat": 0.0,
+        "p_value": 1.0,
+        "note": "identical_errors"
+      },
+      "order": [
+        1,
+        1,
+        0
+      ],
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ]
+    },
+    "kerosene_ko": {
+      "selected_strategy": "W5b_periodic_refit_8",
+      "window_type": "periodic_refit",
+      "window_size": null,
+      "refit_every": 8,
+      "val_mae": 268.41,
+      "val_rmse": 366.36,
+      "val_w4_mae": 268.64,
+      "dm_test_vs_w4_val": {
+        "n": 28,
+        "mean_diff_mae": -0.23,
+        "dm_stat": -0.1415,
+        "p_value": 0.8885,
+        "significant_5pct": false
+      },
+      "order": [
+        0,
+        1,
+        1
+      ],
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ]
+    },
+    "diesel_0001s_v": {
+      "selected_strategy": "W4_fixed_state_update",
+      "window_type": "fixed_state_update",
+      "window_size": null,
+      "refit_every": 0,
+      "val_mae": 306.96,
+      "val_rmse": 432.88,
+      "val_w4_mae": 306.96,
+      "dm_test_vs_w4_val": {
+        "n": 28,
+        "mean_diff_mae": 0.0,
+        "dm_stat": 0.0,
+        "p_value": 1.0,
+        "note": "identical_errors"
+      },
+      "order": [
+        0,
+        1,
+        0
+      ],
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ]
+    }
+  },
+  "pooled_val_common_4_products": [
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W0_expanding_refit",
+      "n": 112,
+      "mae": 274.25,
+      "rmse": 373.91,
+      "mape": 1.4321,
+      "smape": 1.4267,
+      "directional_accuracy": 68.75,
+      "pi95_coverage": 99.11,
+      "pi95_mean_width": 2109.58,
+      "mbe": 41.73,
+      "total_refits": 112,
+      "total_runtime_s": 48.5275
+    },
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W1_sliding_52",
+      "n": 112,
+      "mae": 306.6,
+      "rmse": 412.51,
+      "mape": 1.5993,
+      "smape": 1.5905,
+      "directional_accuracy": 57.14,
+      "pi95_coverage": 91.96,
+      "pi95_mean_width": 1250.91,
+      "mbe": 40.04,
+      "total_refits": 112,
+      "total_runtime_s": 34.7055
+    },
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W2_sliding_104",
+      "n": 112,
+      "mae": 312.69,
+      "rmse": 404.39,
+      "mape": 1.6299,
+      "smape": 1.623,
+      "directional_accuracy": 58.93,
+      "pi95_coverage": 91.07,
+      "pi95_mean_width": 1303.78,
+      "mbe": 42.35,
+      "total_refits": 112,
+      "total_runtime_s": 44.6227
+    },
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W3_sliding_156",
+      "n": 112,
+      "mae": 311.31,
+      "rmse": 405.38,
+      "mape": 1.6221,
+      "smape": 1.616,
+      "directional_accuracy": 62.5,
+      "pi95_coverage": 95.54,
+      "pi95_mean_width": 2011.77,
+      "mbe": 42.38,
+      "total_refits": 112,
+      "total_runtime_s": 51.9624
+    },
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W4_fixed_state_update",
+      "n": 112,
+      "mae": 273.09,
+      "rmse": 373.44,
+      "mape": 1.4259,
+      "smape": 1.4204,
+      "directional_accuracy": 68.75,
+      "pi95_coverage": 99.11,
+      "pi95_mean_width": 2142.33,
+      "mbe": 42.33,
+      "total_refits": 4,
+      "total_runtime_s": 5.1834
+    },
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W5a_periodic_refit_4",
+      "n": 112,
+      "mae": 273.83,
+      "rmse": 374.57,
+      "mape": 1.43,
+      "smape": 1.4244,
+      "directional_accuracy": 68.75,
+      "pi95_coverage": 99.11,
+      "pi95_mean_width": 2112.95,
+      "mbe": 42.44,
+      "total_refits": 28,
+      "total_runtime_s": 15.2236
+    },
+    {
+      "split": "validation_common_4_products",
+      "strategy_id": "W5b_periodic_refit_8",
+      "n": 112,
+      "mae": 273.39,
+      "rmse": 373.42,
+      "mape": 1.4277,
+      "smape": 1.4222,
+      "directional_accuracy": 68.75,
+      "pi95_coverage": 99.11,
+      "pi95_mean_width": 2116.47,
+      "mbe": 42.52,
+      "total_refits": 16,
+      "total_runtime_s": 10.7543
+    }
+  ],
+  "exploratory_retrospective_2026": {
+    "W4_baseline": {
+      "n": 218,
+      "mae": 1259.82,
+      "rmse": 2082.18,
+      "mape": 4.5499,
+      "smape": 4.5439,
+      "directional_accuracy": 70.18,
+      "pi95_coverage": null,
+      "mbe": -60.97,
+      "pi95_mean_width": null
+    },
+    "W4_plus_tax": {
+      "n": 218,
+      "mae": 1241.74,
+      "rmse": 2041.02,
+      "mape": 4.4741,
+      "smape": 4.4799,
+      "directional_accuracy": 70.64,
+      "pi95_coverage": null,
+      "mbe": -90.25,
+      "pi95_mean_width": null
+    },
+    "WindowOpt_baseline": {
+      "n": 218,
+      "mae": 1259.56,
+      "rmse": 2081.4,
+      "mape": 4.549,
+      "smape": 4.5427,
+      "directional_accuracy": 70.18,
+      "pi95_coverage": null,
+      "mbe": -60.71,
+      "pi95_mean_width": null
+    },
+    "WindowOpt_plus_tax": {
+      "n": 218,
+      "mae": 1241.47,
+      "rmse": 2040.23,
+      "mape": 4.4731,
+      "smape": 4.4788,
+      "directional_accuracy": 70.64,
+      "pi95_coverage": null,
+      "mbe": -89.98,
+      "pi95_mean_width": null
+    }
+  },
+  "dm_test_window_opt_vs_w4_retro_2026": {
+    "n": 218,
+    "mean_diff_mae": -0.27,
+    "dm_stat": -1.3586,
+    "p_value": 0.1757,
+    "significant_5pct": false
+  },
+  "e10_window_results": [
+    {
+      "strategy_id": "EW0_expanding_calibration",
+      "description": "Expanding MAP calibration on all available E10 actuals",
+      "n_evaluated": 60,
+      "refit_count": 60,
+      "runtime_s": 0.0256,
+      "baseline_mae": 966.7,
+      "baseline_rmse": 1502.85,
+      "tax_adjusted_mae": 901.97,
+      "tax_adjusted_rmse": 1335.3,
+      "tax_adjusted_da": 73.33,
+      "pi95_coverage": 83.33,
+      "provisional": true
+    },
+    {
+      "strategy_id": "EW1_fixed_transfer_state_update",
+      "description": "Fixed MAP calibration on E10 dev (n=23) + state update",
+      "n_evaluated": 60,
+      "refit_count": 1,
+      "runtime_s": 0.0189,
+      "baseline_mae": 942.71,
+      "baseline_rmse": 1430.94,
+      "tax_adjusted_mae": 883.34,
+      "tax_adjusted_rmse": 1343.49,
+      "tax_adjusted_da": 73.33,
+      "pi95_coverage": 53.33,
+      "provisional": true
+    },
+    {
+      "strategy_id": "EW2_periodic_calibration_8",
+      "description": "Periodic MAP re-calibration every 8 new E10 actuals",
+      "n_evaluated": 60,
+      "refit_count": 8,
+      "runtime_s": 0.0201,
+      "baseline_mae": 1065.55,
+      "baseline_rmse": 1595.21,
+      "tax_adjusted_mae": 1008.48,
+      "tax_adjusted_rmse": 1520.68,
+      "tax_adjusted_da": 73.33,
+      "pi95_coverage": 76.67,
+      "provisional": true
+    },
+    {
+      "strategy_id": "EW3_sliding_calibration_24",
+      "description": "Small sliding MAP calibration window (W=24 cycles)",
+      "n_evaluated": 60,
+      "refit_count": 61,
+      "runtime_s": 0.0215,
+      "baseline_mae": 980.03,
+      "baseline_rmse": 1514.4,
+      "tax_adjusted_mae": 915.05,
+      "tax_adjusted_rmse": 1341.28,
+      "tax_adjusted_da": 70.0,
+      "pi95_coverage": 85.0,
+      "provisional": true
+    },
+    {
+      "strategy_id": "EW4_independent_e10_sarimax",
+      "description": "Independent E10 SARIMAX(0,1,0)+S8 (evaluated only when n>=40)",
+      "n_evaluated": 43,
+      "refit_count": 44,
+      "runtime_s": 2.3719,
+      "baseline_mae": 866.36,
+      "baseline_rmse": 1312.32,
+      "tax_adjusted_mae": 878.16,
+      "tax_adjusted_rmse": 1328.97,
+      "tax_adjusted_da": 72.09,
+      "pi95_coverage": 90.7,
+      "provisional": true
+    }
+  ],
+  "prospective_evaluation_status": "Pending future unobserved regulation cycles (zero synthetic future data generated)"
+}

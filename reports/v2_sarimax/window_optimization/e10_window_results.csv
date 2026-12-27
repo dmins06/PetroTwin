@@ -1,0 +1,6 @@
+strategy_id,description,n_evaluated,refit_count,runtime_s,baseline_mae,baseline_rmse,tax_adjusted_mae,tax_adjusted_rmse,tax_adjusted_da,pi95_coverage,provisional
+EW0_expanding_calibration,Expanding MAP calibration on all available E10 actuals,60,60,0.0256,966.7,1502.85,901.97,1335.3,73.33,83.33,True
+EW1_fixed_transfer_state_update,Fixed MAP calibration on E10 dev (n=23) + state update,60,1,0.0189,942.71,1430.94,883.34,1343.49,73.33,53.33,True
+EW2_periodic_calibration_8,Periodic MAP re-calibration every 8 new E10 actuals,60,8,0.0201,1065.55,1595.21,1008.48,1520.68,73.33,76.67,True
+EW3_sliding_calibration_24,Small sliding MAP calibration window (W=24 cycles),60,61,0.0215,980.03,1514.4,915.05,1341.28,70.0,85.0,True
+EW4_independent_e10_sarimax,"Independent E10 SARIMAX(0,1,0)+S8 (evaluated only when n>=40)",43,44,2.3719,866.36,1312.32,878.16,1328.97,72.09,90.7,True

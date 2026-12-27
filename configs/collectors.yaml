@@ -8,6 +8,18 @@ brent:
   retry_count: 3
   retry_delay_seconds: 5
 
+wti:
+  source_id: eia_fred_wti
+  series_id: DCOILWTICO
+  symbol: USOIL
+  source_url: https://fred.stlouisfed.org/data/DCOILWTICO
+  publisher: "U.S. Energy Information Administration (EIA), distributed by FRED"
+  license_reuse_terms: "public domain (U.S. EIA) via FRED"
+  optional: true
+  request_timeout_seconds: 30
+  retry_count: 3
+  retry_delay_seconds: 5
+
 fx:
   source_id: algolab_sbv_central_rate
   source_name: Algolab

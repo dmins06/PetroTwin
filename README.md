@@ -8,7 +8,7 @@
 
 ### ENERGY DATA INTELLIGENCE · FUEL PRICE FORECASTING
 
-**A data-driven platform for monitoring Vietnamese fuel markets and exploring next-period price scenarios.**
+**PetroTwin V2 is a SARIMAX-based fuel price forecasting platform with rule-based tax policy adjustments and auxiliary BOG forecasting.**
 
 <br/>
 
@@ -37,9 +37,9 @@
 
 ## Overview
 
-PetroTwin connects domestic fuel-price observations with global market indicators to support **market monitoring, next-adjustment-event forecasting, and scenario analysis**.
+PetroTwin V2 is **a SARIMAX-based fuel price forecasting system enhanced with market exogenous variables (Brent Spot, WTI Spot, USD/VND) and a rule-based tax policy engine** for Vietnamese domestic fuel markets.
 
-The platform combines an automated data pipeline, a versioned model package, a FastAPI service, TiDB Cloud, and a Next.js dashboard. Each forecast can be associated with its model version, input snapshot, and target period for traceability.
+The platform combines a Unified Bronze–Silver–Gold data pipeline, a SARIMAX-only versioned model package, a FastAPI service, TiDB Cloud, and a Next.js Liquid Glass dashboard. Each forecast is associated with its SARIMAX model version, input snapshot, and target period for traceability. See [FINAL_ACCEPTANCE_REPORT.md](docs/FINAL_ACCEPTANCE_REPORT.md), [XGBOOST_REMOVAL_REPORT.md](docs/XGBOOST_REMOVAL_REPORT.md), and [CHANGELOG.md](CHANGELOG.md) for V2 architecture and acceptance details.
 
 > PetroTwin is a research and decision-support project. Forecasts and scenarios are estimates—not official price announcements, causal conclusions, or guaranteed outcomes.
 
@@ -113,8 +113,7 @@ The platform combines an automated data pipeline, a versioned model package, a F
   <img src="https://img.shields.io/badge/Pandas-111111?style=flat-square&logo=pandas&logoColor=white" alt="Pandas" />
   <img src="https://img.shields.io/badge/Scikit--learn-111111?style=flat-square&logo=scikitlearn&logoColor=white" alt="Scikit-learn" />
   <img src="https://img.shields.io/badge/SARIMAX-111111?style=flat-square" alt="SARIMAX" />
-  <img src="https://img.shields.io/badge/XGBoost-111111?style=flat-square" alt="XGBoost" />
-  <img src="https://img.shields.io/badge/SHAP-111111?style=flat-square" alt="SHAP" />
+  <img src="https://img.shields.io/badge/Rule--Based%20Tax%20Engine-111111?style=flat-square" alt="Tax Policy Engine" />
 </p>
 
 **DATABASE, AUTOMATION & CLOUD**
@@ -135,11 +134,22 @@ The platform combines an automated data pipeline, a versioned model package, a F
 
 The lightweight `petrotwin-detect.yml` workflow runs on a schedule and can also be started manually.
 
-It checks configured data sources, including:
+It checks configured data sources across the 8 PetroTwin V2 data groups:
 
 - Domestic fuel announcements collected from COMECO.
-- Brent crude observations from FRED/EIA.
-- USD/VND reference-rate observations from SBV/Algolab.
+- Brent Spot (`DCOILBRENTEU`) & WTI Spot (`DCOILWTICO`) from EIA/FRED.
+- USD/VND central reference-rate observations from SBV/Algolab.
+- Historical statutory fuel tax policies (VAT, Environmental Protection Tax, Special Consumption Tax, Import Duty) from official Government Portal sources (`vanban.chinhphu.vn`).
+
+### V2 Unified Architecture & Measured Performance
+
+- **Bronze → Silver → Gold Pipeline (`src/petrotwin/unified/`):** Deterministic, byte-for-byte reproducible Gold datasets (`dataset_id = d15f0bcb467f88f56f75`) enforcing `available_at <= forecast_cutoff`.
+- **SARIMAX-Only Price Forecasting + Preserved BOG + Rule-Based Tax Policy Engine:**
+  - Locked 2026 test (`n = 218`): `SARIMAX V2 + Tax Policy Engine (Method B)` achieves **MAE 1,241.74 VND/L** (-5.5% vs Champion V1 `1,313.56`, -14.5% vs Naive Persistence `1,451.70`) and **70.64% directional accuracy**; on Decision `482/QĐ-TTg` tax transitions (`n = 8`), MAE drops **-19.4%** (`2,541.19 → 2,048.43 VND/L`) with `0.00 VND` distortion on unchanged cycles (`n = 210`).
+  - Existing BOG Logistic Regression (`bog_probability.joblib`) and BOG Median Scenario (`bog_scenario.joblib`) remain preserved byte-for-byte.
+  - FastAPI health probes separated into `/live` (process liveness), `/health` (dependency status, HTTP 200 `degraded` on freshness errors), and `/ready` (strict HTTP 503 when dependencies/package are not ready).
+  - Full empirical benchmark & Tax Engine design: [V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md](docs/V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md).
+  - E10 RON95 Cold-Start Transfer (`E10-T4`: MAE **883.34 VND/L**, `-19.1%` vs Naive, `provisional`) & 11 executed Jupyter Research Notebooks: [E10_COLD_START_AND_NOTEBOOK_REPORT.md](docs/E10_COLD_START_AND_NOTEBOOK_REPORT.md), [SARIMAX_WINDOW_OPTIMIZATION_REPORT.md](docs/SARIMAX_WINDOW_OPTIMIZATION_REPORT.md), [V2_FINAL_CHAMPION_SELECTION.md](docs/V2_FINAL_CHAMPION_SELECTION.md), [V2_PRODUCTION_ROLLOUT_PLAN.md](docs/V2_PRODUCTION_ROLLOUT_PLAN.md), and [notebooks/README.md](notebooks/README.md) (`pip install -e ".[research]"`).
 
 The detector computes content fingerprints and compares them with published source state. It does not dispatch a full update when the source data is unchanged.
 
@@ -255,6 +265,36 @@ The API currently uses a Render free instance. Free instances may sleep while id
 | `POST` | `/api/v1/monitoring/reconcile` | Reconcile pending forecasts with available actuals |
 
 See the [API Specification](docs/T43_API_Specification.md) for request and response contracts.
+
+## PetroTwin V2 — Historical Fuel Tax Data
+
+Independent, legally traceable historical tax data module (`2018-08-21` to present) covering **VAT**, **Environmental Protection Tax (EPT)**, **Special Consumption Tax (SCT)**, and **Import Duty (MFN vs. weighted-average actual)** across all 10 PetroTwin fuel products without altering existing raw price data or production models.
+
+```mermaid
+flowchart TD
+    A[Official Government Sources] --> B[Tax Data Collector]
+    B --> C[Raw Tax CSVs: data/raw/taxes/]
+    C --> D[Validation and Verification]
+    D --> E[Policy Normalization]
+    E --> F[Effective-Date Temporal Join]
+    F --> G[Daily Tax Dataset]
+    F --> H[Fuel Cycle Tax Dataset]
+    G --> I[TiDB Tax Tables: Migration 008]
+    H --> I
+    I --> J[Future Hybrid Tax Policy Engine]
+```
+
+- **ETL Pipeline:** `python -m petrotwin.taxes.pipeline`
+- **Leakage-Safe Lookup:** `petrotwin.taxes.get_tax_policy(fuel_type, tax_type, target_date, as_of_date)`
+- **Documentation:** [Tax Data Dictionary](docs/TAX_DATA_DICTIONARY.md), [Quality & Coverage Report](docs/TAX_QUALITY_AND_COVERAGE_REPORT.md), [Tax Update Guide](docs/TAX_UPDATE_GUIDE.md).
+
+## PetroTwin V2 — Brent & WTI Crude Oil Integration
+
+Official EIA/FRED Spot crude oil data (`DCOILBRENTEU` Brent + `DCOILWTICO` WTI, `2018-08-21` to present) with legacy Brent archival (`data/archive/legacy_brent/`), past-only market features (`brent_wti_spread`, returns, 7-day rolling volatility), and TiDB migration `009_wti_and_crude_oil_tables.sql`. See [Crude Oil Source Migration Report](docs/CRUDE_OIL_SOURCE_MIGRATION_REPORT.md).
+
+## PetroTwin V2 — Unified Data Pipeline
+
+Modular-monolith Bronze → Silver → Gold orchestrator unifying all 8 sources (Vietnam Fuel, USD/VND, Brent, WTI, VAT, EPT, SCT, Import Duty) with strict `available_at <= forecast_cutoff` point-in-time alignment, PASS/WARNING/FAIL Data Quality Gate, versioned Gold manifests, checkpoint resume, and TiDB staging/atomic promotion (`010_unified_dataset_registry.sql`). See [Unified Pipeline Report & Operations Guide](docs/UNIFIED_PIPELINE_REPORT_AND_OPS.md).
 
 ## Repository Structure
 

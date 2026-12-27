@@ -37,7 +37,6 @@ inputs:
 
   model_selection: reports/t32/selection_decision.json
 
-  xgboost_config: reports/t31/xgboost_best.yaml
   sarimax_config: reports/t31/sarimax_best.yaml
 
   bog_config: configs/bog.yaml
@@ -56,12 +55,6 @@ models:
     family: sarimax
     version: sarimax-t31-tuned-v1
     artifact: sarimax.joblib
-
-  backup:
-    name: xgboost_tuned
-    family: xgboost
-    version: xgboost-t31-tuned-v1
-    artifact: xgboost.joblib
 
   fallback:
     name: naive_persistence
@@ -118,11 +111,11 @@ forecast:
   update_with_predictions: false
 
 explainability:
-  enabled: true
-  method: tree_shap
-  model: xgboost_tuned
+  enabled: false
+  method: none
+  model: sarimax_tuned
 
-  initialize_after_loading: true
+  initialize_after_loading: false
   serialize_explainer: false
 
   causal_interpretation: false
@@ -183,8 +176,6 @@ dependencies:
     - pandas
     - scikit-learn
     - statsmodels
-    - xgboost
-    - shap
     - joblib
     - PyYAML
 

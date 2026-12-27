@@ -32,7 +32,9 @@ from backend.app.schemas import (
     ReadyResponse,
     ReconcileRequest,
     ReconciliationHistoryResponse,
+    TaxScenarioRequest,
 )
+from petrotwin.tax_engine import TAX_ENGINE_VERSION, TaxPolicyEngine
 from backend.app.service import PetroTwinForecastService
 
 
@@ -250,6 +252,49 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         limit: int = Query(default=50, ge=1, le=500),
     ) -> dict[str, Any]:
         return _get_service(request).get_reconciliation_history(limit=limit)
+
+    @app.get("/api/v1/tax-policy/{product_id}", tags=["Tax Policy V2"])
+    def get_tax_policy_snapshot(
+        product_id: str,
+        target_date: str = Query(..., description="ISO date YYYY-MM-DD"),
+        as_of_date: str | None = Query(default=None, description="Point-in-time knowledge date YYYY-MM-DD"),
+    ) -> dict[str, Any]:
+        engine = TaxPolicyEngine.from_csv()
+        snap = engine.resolve_snapshot(product_id, target_date=target_date, as_of_date=as_of_date)
+        is_e10 = product_id == "gasoline_e10_ron95_iii"
+        return {
+            "tax_engine_version": TAX_ENGINE_VERSION,
+            "product_id": product_id,
+            "is_e10_provisional": is_e10,
+            "e10_release_policy": (
+                {
+                    "status": "provisional",
+                    "approved_for_production_promotion": False,
+                    "note": "Experimental/provisional RON95 transfer model (short actual E10 history since 2025-07-31).",
+                }
+                if is_e10
+                else None
+            ),
+            "snapshot": snap.to_dict(),
+        }
+
+    @app.post("/api/v1/tax-scenario", tags=["Tax Policy V2"])
+    def simulate_tax_scenario(payload: TaxScenarioRequest) -> dict[str, Any]:
+        engine = TaxPolicyEngine.from_csv()
+        result = engine.simulate_scenario(
+            scenario_name=payload.scenario_name,
+            fuel_type=payload.product_id,
+            target_date=payload.target_date,
+            baseline_forecast_vnd=payload.baseline_forecast_vnd,
+            as_of_date=payload.as_of_date,
+            hypothetical_vat_rate=payload.hypothetical_vat_rate,
+            hypothetical_ept_amount=payload.hypothetical_ept_amount,
+            hypothetical_sct_rate=payload.hypothetical_sct_rate,
+            hypothetical_import_duty_rate=payload.hypothetical_import_duty_rate,
+            cif_vnd=payload.cif_vnd,
+            cif_plus_import_duty_vnd=payload.cif_plus_import_duty_vnd,
+        )
+        return result.to_dict()
 
     return app
 

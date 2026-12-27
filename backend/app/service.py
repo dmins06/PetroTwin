@@ -662,7 +662,11 @@ class PetroTwinForecastService:
             "package_id": self.package.package_id if self.package else None,
             "package_version": self.package.package_version if self.package else None,
             "primary_model_version": models_meta.get("primary", {}).get("model_version"),
-            "backup_model_version": models_meta.get("backup", {}).get("model_version"),
+            "backup_model_version": (
+                models_meta.get("backup", {}).get("model_version")
+                if (self.package is not None and getattr(self.package, "backup", None) is not None)
+                else None
+            ),
             "dataset_run_id": dataset_run_id,
             "any_data_stale": any_stale,
             "freshness_error": freshness_error,
@@ -948,7 +952,7 @@ class PetroTwinForecastService:
             bog_scen_error = str(exc)
             logger.warning("BOG scenario component unavailable: %s", bog_scen_error)
 
-        # 4. Isolated, model-honest XAI (TreeSHAP for XGBoost only; never cross-model for SARIMAX)
+        # 4. Isolated, model-honest XAI (SARIMAX-only V2; TreeSHAP retired with XGBoost)
         freshness_report: dict[str, Any] = {}
         try:
             freshness_report = self.get_freshness()
