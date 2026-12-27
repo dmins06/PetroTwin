@@ -8,7 +8,7 @@
 
 ### ENERGY DATA INTELLIGENCE · FUEL PRICE FORECASTING
 
-**A data-driven platform for monitoring Vietnamese fuel markets and exploring next-period price scenarios.**
+**A SARIMAX-based fuel price forecasting system enhanced with market exogenous variables and a rule-based tax policy engine.**
 
 <br/>
 
@@ -37,9 +37,9 @@
 
 ## Overview
 
-PetroTwin connects domestic fuel-price observations with global market indicators to support **market monitoring, next-adjustment-event forecasting, and scenario analysis**.
+PetroTwin V2 is **a SARIMAX-based fuel price forecasting system enhanced with market exogenous variables (Brent Spot, WTI Spot, USD/VND) and a rule-based tax policy engine** for Vietnamese domestic fuel markets.
 
-The platform combines an automated data pipeline, a versioned model package, a FastAPI service, TiDB Cloud, and a Next.js dashboard. Each forecast can be associated with its model version, input snapshot, and target period for traceability.
+The platform combines a Unified Bronze–Silver–Gold data pipeline, a SARIMAX-only versioned model package, a FastAPI service, TiDB Cloud, and a Next.js Liquid Glass dashboard. Each forecast is associated with its SARIMAX model version, input snapshot, and target period for traceability. See [FINAL_ACCEPTANCE_REPORT.md](docs/FINAL_ACCEPTANCE_REPORT.md), [XGBOOST_REMOVAL_REPORT.md](docs/XGBOOST_REMOVAL_REPORT.md), and [CHANGELOG.md](CHANGELOG.md) for V2 architecture and acceptance details.
 
 > PetroTwin is a research and decision-support project. Forecasts and scenarios are estimates—not official price announcements, causal conclusions, or guaranteed outcomes.
 
@@ -113,7 +113,7 @@ The platform combines an automated data pipeline, a versioned model package, a F
   <img src="https://img.shields.io/badge/Pandas-111111?style=flat-square&logo=pandas&logoColor=white" alt="Pandas" />
   <img src="https://img.shields.io/badge/Scikit--learn-111111?style=flat-square&logo=scikitlearn&logoColor=white" alt="Scikit-learn" />
   <img src="https://img.shields.io/badge/SARIMAX-111111?style=flat-square" alt="SARIMAX" />
-  <img src="https://img.shields.io/badge/XGBoost-111111?style=flat-square" alt="XGBoost" />
+  <img src="https://img.shields.io/badge/SARIMAX-111111?style=flat-square" alt="SARIMAX" />
   <img src="https://img.shields.io/badge/SHAP-111111?style=flat-square" alt="SHAP" />
 </p>
 
@@ -277,6 +277,14 @@ flowchart TD
 - **ETL Pipeline:** `python -m petrotwin.taxes.pipeline`
 - **Leakage-Safe Lookup:** `petrotwin.taxes.get_tax_policy(fuel_type, tax_type, target_date, as_of_date)`
 - **Documentation:** [Tax Data Dictionary](docs/TAX_DATA_DICTIONARY.md), [Quality & Coverage Report](docs/TAX_QUALITY_AND_COVERAGE_REPORT.md), [Tax Update Guide](docs/TAX_UPDATE_GUIDE.md).
+
+## PetroTwin V2 — Brent & WTI Crude Oil Integration
+
+Official EIA/FRED Spot crude oil data (`DCOILBRENTEU` Brent + `DCOILWTICO` WTI, `2018-08-21` to present) with legacy Brent archival (`data/archive/legacy_brent/`), past-only market features (`brent_wti_spread`, returns, 7-day rolling volatility), and TiDB migration `009_wti_and_crude_oil_tables.sql`. See [Crude Oil Source Migration Report](docs/CRUDE_OIL_SOURCE_MIGRATION_REPORT.md).
+
+## PetroTwin V2 — Unified Data Pipeline
+
+Modular-monolith Bronze → Silver → Gold orchestrator unifying all 8 sources (Vietnam Fuel, USD/VND, Brent, WTI, VAT, EPT, SCT, Import Duty) with strict `available_at <= forecast_cutoff` point-in-time alignment, PASS/WARNING/FAIL Data Quality Gate, versioned Gold manifests, checkpoint resume, and TiDB staging/atomic promotion (`010_unified_dataset_registry.sql`). See [Unified Pipeline Report & Operations Guide](docs/UNIFIED_PIPELINE_REPORT_AND_OPS.md).
 
 ## Repository Structure
 
