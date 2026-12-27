@@ -2,6 +2,14 @@
 
 All notable changes to PetroTwin are documented in this file.
 
+## [2.0.0-rc3] - 2026-12-28 (Branch: `feat/v2-historical-tax-data`)
+
+### Added — E10 Cold-Start Forecasting & Jupyter Research Architecture
+- **E10 RON95 Cold-Start Transfer (`src/petrotwin/models/sarimax/e10_cold_start.py`):** Evaluated strategies `E10-T0` through `E10-T4` on all 60 locked 2026 E10 cycles (`zero_synthetic_e10_history = true`, `zero_ron95_future_leakage = true`). `E10-T4` (MAP-calibrated RON95 SARIMAX transfer + E10 statutory Tax Policy Engine) achieved **MAE 883.34 VND/L (-19.1% vs Naive Persistence)** and **73.33% DA**, with provisional artifact packaged at `artifacts/models/petrotwin-v2/e10_provisional/`.
+- **Jupyter Research Notebook Suite (`notebooks/01..10_*.ipynb` + `notebooks/README.md`):** Built and executed all 10 Vietnamese/English research notebooks end-to-end (`nbconvert --execute --inplace`), exporting 10 PNG research figures into `reports/v2_sarimax/figures/`.
+- **Research Dependencies:** Added isolated `[project.optional-dependencies] research` in `pyproject.toml` (`jupyterlab`, `ipykernel`, `nbformat`, `nbconvert`, `matplotlib`, `seaborn`, `plotly`), keeping Render production builds lightweight.
+- **Testing & Docs:** Added `tests/unit/test_e10_cold_start_and_notebooks.py` verifying E10 cold-start, notebook execution, exported figures, and production inference equivalence; published `docs/E10_COLD_START_AND_NOTEBOOK_REPORT.md`.
+
 ## [2.0.0-rc2] - 2026-12-28 (Branch: `feat/v2-historical-tax-data`)
 
 ### Added — Tax Policy Engine, SARIMAX V2 Optimization & Candidate Package
