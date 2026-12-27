@@ -149,7 +149,7 @@ It checks configured data sources across the 8 PetroTwin V2 data groups:
   - Existing BOG Logistic Regression (`bog_probability.joblib`) and BOG Median Scenario (`bog_scenario.joblib`) remain preserved byte-for-byte.
   - FastAPI health probes separated into `/live` (process liveness), `/health` (dependency status, HTTP 200 `degraded` on freshness errors), and `/ready` (strict HTTP 503 when dependencies/package are not ready).
   - Full empirical benchmark & Tax Engine design: [V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md](docs/V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md).
-  - E10 RON95 Cold-Start Transfer (`E10-T4`: MAE **883.34 VND/L**, `-19.1%` vs Naive, `provisional`) & 10 executed Jupyter Research Notebooks: [E10_COLD_START_AND_NOTEBOOK_REPORT.md](docs/E10_COLD_START_AND_NOTEBOOK_REPORT.md) and [notebooks/README.md](notebooks/README.md) (`pip install -e ".[research]"`).
+  - E10 RON95 Cold-Start Transfer (`E10-T4`: MAE **883.34 VND/L**, `-19.1%` vs Naive, `provisional`) & 11 executed Jupyter Research Notebooks: [E10_COLD_START_AND_NOTEBOOK_REPORT.md](docs/E10_COLD_START_AND_NOTEBOOK_REPORT.md), [SARIMAX_WINDOW_OPTIMIZATION_REPORT.md](docs/SARIMAX_WINDOW_OPTIMIZATION_REPORT.md), [V2_FINAL_CHAMPION_SELECTION.md](docs/V2_FINAL_CHAMPION_SELECTION.md), [V2_PRODUCTION_ROLLOUT_PLAN.md](docs/V2_PRODUCTION_ROLLOUT_PLAN.md), and [notebooks/README.md](notebooks/README.md) (`pip install -e ".[research]"`).
 
 The detector computes content fingerprints and compares them with published source state. It does not dispatch a full update when the source data is unchanged.
 

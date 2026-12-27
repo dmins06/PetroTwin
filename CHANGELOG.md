@@ -2,6 +2,13 @@
 
 All notable changes to PetroTwin are documented in this file.
 
+## [2.0.0-rc4] - 2026-12-28 (Branch: `feat/v2-historical-tax-data`)
+
+### Added — SARIMAX Training Window Optimization & Final Champion Acceptance
+- **Window Optimization Suite (`src/petrotwin/models/sarimax/window_optimization.py`):** Audited existing strategy (`W4` fixed params + state update) and benchmarked `W0`–`W5` across 5 mature fuels (`W4` wins validation `MAE 273.09`, `9.4×` faster than `W0`, beating sliding windows `W1`–`W3` by `12–14.5%`; `W5b` periodic 8-cycle refit wins `kerosene_ko`; Diebold–Mariano `DM = -1.36, p = 0.1757`) plus `EW0`–`EW4` for E10 (`EW1` wins `MAE 883.34`).
+- **Notebook 11 & Package Metadata:** Built and executed `notebooks/11_training_window_optimization.ipynb` (exporting 2 multi-panel figures) and updated `artifacts/models/petrotwin-v2/manifest.json` with `training_window_type`, `training_window_size`, `refit_strategy`, and `verification_status`.
+- **Final Acceptance Reports & Tests:** Added `tests/unit/test_window_optimization.py` (**330 passed, 0 failed**), `docs/SARIMAX_WINDOW_OPTIMIZATION_REPORT.md`, `docs/V2_FINAL_CHAMPION_SELECTION.md`, and `docs/V2_PRODUCTION_ROLLOUT_PLAN.md`.
+
 ## [2.0.0-rc3] - 2026-12-28 (Branch: `feat/v2-historical-tax-data`)
 
 ### Added — E10 Cold-Start Forecasting & Jupyter Research Architecture
