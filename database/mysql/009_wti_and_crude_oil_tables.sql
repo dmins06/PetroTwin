@@ -1,10 +1,10 @@
 -- Migration 009: PetroTwin V2 WTI Crude Oil Seed & Aligned Crude Oil Feature Tables (TiDB / MySQL 8+)
 -- Non-breaking addition: preserves existing Brent DCOILBRENTEU series and Champion model serving.
 
-INSERT INTO market_series (series_id, series_name, unit_code)
+INSERT INTO market_series (series_id, canonical_name, unit_code)
 VALUES ('wti_cushing_usd_bbl', 'WTI Cushing OK crude oil spot price (EIA/FRED DCOILWTICO)', 'USD/bbl')
 ON DUPLICATE KEY UPDATE
-  series_name = VALUES(series_name),
+  canonical_name = VALUES(canonical_name),
   unit_code = VALUES(unit_code);
 
 CREATE TABLE IF NOT EXISTS crude_oil_daily_feature (
