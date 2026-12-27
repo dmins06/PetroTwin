@@ -31,6 +31,15 @@ eda = [
     "ipykernel>=6.29",
     "matplotlib>=3.8",
 ]
+research = [
+    "jupyterlab>=4.2",
+    "ipykernel>=6.29",
+    "nbformat>=5.10",
+    "nbconvert>=7.16",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "plotly>=5.22",
+]
 mysql = [
     "mycli>=2.3",
     "PyMySQL[rsa]>=1.1",
