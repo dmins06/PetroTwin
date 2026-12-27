@@ -256,6 +256,28 @@ The API currently uses a Render free instance. Free instances may sleep while id
 
 See the [API Specification](docs/T43_API_Specification.md) for request and response contracts.
 
+## PetroTwin V2 — Historical Fuel Tax Data
+
+Independent, legally traceable historical tax data module (`2018-08-21` to present) covering **VAT**, **Environmental Protection Tax (EPT)**, **Special Consumption Tax (SCT)**, and **Import Duty (MFN vs. weighted-average actual)** across all 10 PetroTwin fuel products without altering existing raw price data or production models.
+
+```mermaid
+flowchart TD
+    A[Official Government Sources] --> B[Tax Data Collector]
+    B --> C[Raw Tax CSVs: data/raw/taxes/]
+    C --> D[Validation and Verification]
+    D --> E[Policy Normalization]
+    E --> F[Effective-Date Temporal Join]
+    F --> G[Daily Tax Dataset]
+    F --> H[Fuel Cycle Tax Dataset]
+    G --> I[TiDB Tax Tables: Migration 008]
+    H --> I
+    I --> J[Future Hybrid Tax Policy Engine]
+```
+
+- **ETL Pipeline:** `python -m petrotwin.taxes.pipeline`
+- **Leakage-Safe Lookup:** `petrotwin.taxes.get_tax_policy(fuel_type, tax_type, target_date, as_of_date)`
+- **Documentation:** [Tax Data Dictionary](docs/TAX_DATA_DICTIONARY.md), [Quality & Coverage Report](docs/TAX_QUALITY_AND_COVERAGE_REPORT.md), [Tax Update Guide](docs/TAX_UPDATE_GUIDE.md).
+
 ## Repository Structure
 
 ```text
