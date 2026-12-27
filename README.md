@@ -8,7 +8,7 @@
 
 ### ENERGY DATA INTELLIGENCE · FUEL PRICE FORECASTING
 
-**A SARIMAX-based fuel price forecasting system enhanced with market exogenous variables and a rule-based tax policy engine.**
+**PetroTwin V2 is a SARIMAX-based fuel price forecasting platform with rule-based tax policy adjustments and auxiliary BOG forecasting.**
 
 <br/>
 
