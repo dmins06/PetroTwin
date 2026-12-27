@@ -208,3 +208,21 @@ class ReconciliationHistoryResponse(BaseModel):
 
 class ReconcileRequest(BaseModel):
     tolerance_hours: float = Field(default=48.0, gt=0, le=336.0)
+
+
+class TaxScenarioRequest(BaseModel):
+    """Conditional what-if tax scenario request (hypothetical only; never mutates actuals)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_name: str = Field(default="custom_tax_scenario", min_length=1, max_length=100)
+    product_id: str = Field(..., min_length=1, max_length=64)
+    target_date: str = Field(..., description="ISO date YYYY-MM-DD")
+    as_of_date: str | None = Field(default=None, description="Point-in-time knowledge date YYYY-MM-DD")
+    baseline_forecast_vnd: float = Field(..., gt=0)
+    hypothetical_vat_rate: float | None = Field(default=None, ge=0, le=50)
+    hypothetical_ept_amount: float | None = Field(default=None, ge=0, le=10000)
+    hypothetical_sct_rate: float | None = Field(default=None, ge=0, le=50)
+    hypothetical_import_duty_rate: float | None = Field(default=None, ge=0, le=50)
+    cif_vnd: float | None = Field(default=None, gt=0)
+    cif_plus_import_duty_vnd: float | None = Field(default=None, gt=0)
