@@ -82,31 +82,38 @@ def api_bundle(tmp_path: Path) -> tuple[PetroTwinForecastService, TestClient]:
     return svc, TestClient(app)
 
 
-def test_2026_xgboost_forecast_preserves_timestamp_and_runs_real_treeshap(
+def test_2026_sarimax_forecast_preserves_timestamp_and_rejects_retired_backup(
     api_bundle: tuple[PetroTwinForecastService, TestClient],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     svc, client = api_bundle
     assert svc.inference is not None
 
+    # Retired XGBoost backup role is rejected cleanly with HTTP 422
+    rejected = client.post(
+        "/api/v1/forecast",
+        json={
+            "product_ids": ["gasoline_ron95_iii"],
+            "target_effective_at_local": "2026-01-08T15:00:00+07:00",
+            "brent_usd_per_barrel": 76.5,
+            "brent_observation_date": "2026-01-06",
+            "usd_vnd_rate": 25420.0,
+            "fx_observation_date": "2026-01-06",
+            "model_role": "backup",
+            "persist_to_log": False,
+        },
+    )
+    assert rejected.status_code == 422
+
     seen_years: list[int] = []
     orig_predict = svc.inference.predict_price
-    orig_explain = svc.inference.explain_price
 
     def spy_predict(df: pd.DataFrame, *args, **kwargs):
         ts = pd.to_datetime(df["effective_at_local"], utc=True).dt.tz_convert("Asia/Ho_Chi_Minh")
         seen_years.extend(int(y) for y in ts.dt.year.tolist())
         return orig_predict(df, *args, **kwargs)
 
-    explain_years: list[int] = []
-
-    def spy_explain(df: pd.DataFrame, *args, **kwargs):
-        ts = pd.to_datetime(df["effective_at_local"], utc=True).dt.tz_convert("Asia/Ho_Chi_Minh")
-        explain_years.extend(int(y) for y in ts.dt.year.tolist())
-        return orig_explain(df, *args, **kwargs)
-
     monkeypatch.setattr(svc.inference, "predict_price", spy_predict)
-    monkeypatch.setattr(svc.inference, "explain_price", spy_explain)
 
     resp = client.post(
         "/api/v1/forecast",
@@ -117,18 +124,15 @@ def test_2026_xgboost_forecast_preserves_timestamp_and_runs_real_treeshap(
             "brent_observation_date": "2026-01-06",
             "usd_vnd_rate": 25420.0,
             "fx_observation_date": "2026-01-06",
-            "model_role": "backup",
+            "model_role": "primary",
             "persist_to_log": True,
         },
     )
     assert resp.status_code == 200
     body = resp.json()
 
-    # Verify both predict_price and explain_price ran ONLY with 2026 (zero 2025 proxy rewrite)
+    # Verify predict_price ran ONLY with 2026 (zero 2025 proxy rewrite)
     assert seen_years == [2026]
-    assert explain_years == [2026]
-
-    # Top-level T43/T44 metadata
     assert body["dataset_run_id"] == "28b22922e761cb08a8d8"
     assert body["timezone"] == "Asia/Ho_Chi_Minh"
     assert body["currency"] == "VND"
@@ -139,34 +143,8 @@ def test_2026_xgboost_forecast_preserves_timestamp_and_runs_real_treeshap(
     assert fc["scenario_no_bog"]["predicted_price"] > 0
     assert fc["bog_probability"]["p_spend"] is not None
     assert fc["component_status"]["price"] == "available"
-    assert fc["component_status"]["explanation"] == "available"
-
-    expl = fc["explanation"]
-    assert expl["status"] == "available"
-    assert expl["unavailable_reason"] is None
-    assert expl["explainer_model"] == "xgboost-t31-tuned-v1"
-    assert expl["base_value"] is not None
-    assert expl["y_pred_explained"] is not None
-    assert expl["top_driver"] is not None
-    assert expl["causal_interpretation"] is False
-    assert set(expl["contributions_vnd"].keys()) == {
-        "brent_and_combined",
-        "exchange_rate",
-        "domestic_price_history",
-    }
-    assert len(expl["top_features"]) > 0
-    assert set(expl["answers"].keys()) == UNIFIED_Q_KEYS
-    assert expl["specification_status"]["verified_count"] == 6
-    assert "q6_reliability_and_limitations" in expl["specification_status"]["supplementary_questions"]
-    assert "không phải quan hệ nhân quả" in expl["answers"]["q1_brent_impact"]
-    assert "USD/VND" in expl["answers"]["q2_usd_vnd_impact"]
-    assert "lịch sử giá" in expl["answers"]["q3_historical_price_impact"]
-    assert "P(SPEND)" in expl["answers"]["q4_bog_usage_reason"]
-    assert "Kịch bản" in expl["answers"]["q5_scenario_difference"]
-    assert (
-        "SHAP mô tả mức đóng góp của feature trong mô hình, không chứng minh quan hệ nhân quả "
-        "và không phải khoảng tin cậy thống kê đã hiệu chuẩn."
-    ) in expl["answers"]["q6_reliability_and_limitations"]
+    assert fc["component_status"]["explanation"] == "unavailable"
+    assert fc["explanation"]["status"] == "unavailable"
 
 
 def test_2026_sarimax_primary_never_uses_xgboost_shap_and_keeps_q4_to_q6_grounded(
@@ -305,7 +283,7 @@ def test_reconciliation_history_endpoint_returns_logged_runs(
     [
         ("predict_bog_probability", "bog_probability", "primary"),
         ("predict_bog_scenario", "bog_scenario", "primary"),
-        ("explain_price", "explanation", "backup"),
+        ("explain_price", "explanation", "primary"),
     ],
 )
 def test_component_failure_isolation_preserves_price_forecast(

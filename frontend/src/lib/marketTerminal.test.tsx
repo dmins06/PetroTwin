@@ -164,8 +164,8 @@ describe("MarketTerminalView & helpers", () => {
       currency: "VND",
       package_id: "petrotwin-m4-v1",
       package_version: "1.0.0",
-      model_role: "backup",
-      model_version: "xgboost-t31-tuned-v1",
+      model_role: "primary",
+      model_version: "sarimax-t31-tuned-v1",
       dataset_run_id: "run-1",
       disclaimer: "",
       forecasts: [
@@ -182,8 +182,8 @@ describe("MarketTerminalView & helpers", () => {
           scenario_no_bog: {
             predicted_price: 18650,
             unit_code: "VND/liter",
-            model_version: "xgboost-t31-tuned-v1",
-            model_role: "backup",
+            model_version: "sarimax-t31-tuned-v1",
+            model_role: "primary",
           },
           scenario_with_bog: {
             available: false,
@@ -205,7 +205,7 @@ describe("MarketTerminalView & helpers", () => {
           explanation: {
             status: "available",
             unavailable_reason: null,
-            explainer_model: "xgboost-t31-tuned-v1",
+            explainer_model: "sarimax-t31-tuned-v1",
             base_value: 18400,
             y_pred_explained: 18650,
             top_driver: "brent_usd_per_barrel_lag_1",
