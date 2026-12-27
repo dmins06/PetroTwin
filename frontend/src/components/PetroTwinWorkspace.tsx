@@ -38,7 +38,10 @@ import type {
   StatusResponse,
 } from "@/lib/types";
 import { MarketTerminalView } from "./MarketTerminalView";
-import { TaxIntelligenceSection } from "./TaxIntelligenceSection";
+import {
+  formatTaxPrimaryValue,
+  TaxIntelligenceSection,
+} from "./TaxIntelligenceSection";
 import { MetricCard } from "./MetricCard";
 import {
   MLOpsMonitoringView,
@@ -165,6 +168,57 @@ export function PetroTwinWorkspace() {
   const [statusData, setStatusData] = useState<StatusResponse | null>(null);
   const [productsData, setProductsData] = useState<ProductsOverviewResponse | null>(null);
   const [forecastBatch, setForecastBatch] = useState<ForecastResponse | null>(null);
+  const [spotlightCrude, setSpotlightCrude] = useState<{
+    wti_spot: number | null;
+    wti_date: string | null;
+    brent_wti_spread: number | null;
+  } | null>(null);
+  const [spotlightTax, setSpotlightTax] = useState<{
+    vat: string;
+    ept: string;
+    sct: string;
+    imp: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    petroTwinApi
+      .getCrudeOilMarket(14)
+      .then((res) => {
+        if (active) {
+          setSpotlightCrude({
+            wti_spot: res.latest.wti_spot,
+            wti_date: res.latest.wti_date,
+            brent_wti_spread: res.latest.brent_wti_spread,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    petroTwinApi
+      .getTaxPolicy(selectedProduct, todayIso)
+      .then((res) => {
+        if (!active) return;
+        const s = res.snapshot;
+        setSpotlightTax({
+          vat: formatTaxPrimaryValue(s.vat, locale),
+          ept: formatTaxPrimaryValue(s.ept, locale),
+          sct: formatTaxPrimaryValue(s.sct, locale),
+          imp: formatTaxPrimaryValue(s.import_duty_weighted, locale),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedProduct, locale]);
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
   const [historyData, setHistoryData] = useState<ForecastHistoryResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MonitoringMetricsResponse | null>(null);
@@ -758,6 +812,42 @@ export function PetroTwinWorkspace() {
                               </div>
                               <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                                 {productsData?.latest_market.brent_observation_date ?? "—"}
+                              </div>
+                            </dd>
+                          </div>
+
+                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                            <dt className="text-slate-600 dark:text-slate-300">WTI Crude (Spot)</dt>
+                            <dd className="text-right">
+                              <div className="font-mono text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                {spotlightCrude?.wti_spot !== null && spotlightCrude?.wti_spot !== undefined
+                                  ? `${spotlightCrude.wti_spot.toFixed(2)} USD/bbl`
+                                  : t.noData}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                {spotlightCrude?.wti_date ?? "—"}
+                                {spotlightCrude?.brent_wti_spread !== null &&
+                                spotlightCrude?.brent_wti_spread !== undefined
+                                  ? ` · Spread ${spotlightCrude.brent_wti_spread >= 0 ? "+" : ""}${spotlightCrude.brent_wti_spread.toFixed(2)}`
+                                  : ""}
+                              </div>
+                            </dd>
+                          </div>
+
+                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                            <dt className="text-slate-600 dark:text-slate-300">
+                              {locale === "en" ? "Taxes (4 types)" : "Thuế hiện hành (4 loại)"}
+                            </dt>
+                            <dd className="text-right">
+                              <div className="font-mono text-[11px] font-semibold text-slate-900 dark:text-white">
+                                {spotlightTax
+                                  ? `VAT ${spotlightTax.vat} · EPT ${spotlightTax.ept}`
+                                  : t.noData}
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                {spotlightTax
+                                  ? `SCT ${spotlightTax.sct} · NK ${spotlightTax.imp}`
+                                  : "—"}
                               </div>
                             </dd>
                           </div>
