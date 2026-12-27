@@ -1,0 +1,31 @@
+{
+  "brand": "PetroTwin",
+  "tagline": "Fuel price forecasting",
+  "brief": "Chữ P kết hợp đường giá và điểm dự báo tách rời.",
+  "adjectives": [
+    "Precise",
+    "Analytical",
+    "Clear"
+  ],
+  "criteria": "Legible at small sizes, one-colour, transparent backgrounds.",
+  "industry": "developer-tools",
+  "brand_color": "#0F172A",
+  "greyscale": true,
+  "concepts": [
+    {
+      "name": "Forecast P",
+      "symbol": "petrotwin-symbol.svg",
+      "lockup": "petrotwin-horizontal.svg",
+      "idea": "A price signal inside an open P, ending in a forecast point.",
+      "rationale": [
+        "P identifies PetroTwin",
+        "A detached point suggests the forecast horizon",
+        "Monochrome artwork fits the terminal interface"
+      ]
+    }
+  ],
+  "recommendation": "Approved direction 2 — Forecast P",
+  "next_steps": [
+    "Use the supplied SVG masters and web icons."
+  ]
+}

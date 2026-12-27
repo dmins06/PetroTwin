@@ -1,7 +1,10 @@
 <div align="center">
 
 <a href="https://petro-twin-three.vercel.app/">
-  <img src="frontend/public/petrotwin-logo.jpg" width="240" alt="PetroTwin Orbital Energy" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/brand/petrotwin-horizontal-white.svg" />
+    <img src="frontend/public/brand/petrotwin-horizontal.svg" width="240" alt="PetroTwin Forecast P" />
+  </picture>
 </a>
 
 # PetroTwin

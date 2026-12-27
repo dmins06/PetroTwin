@@ -452,12 +452,12 @@ export function PetroTwinWorkspace() {
               </button>
               <div className="overflow-hidden rounded-md bg-white px-1 py-0.5 dark:bg-black lg:hidden">
                 <Image
-                  src="/petrotwin-logo.jpg"
+                  src="/brand/petrotwin-symbol.svg"
                   alt="PetroTwin"
-                  width={76}
+                  width={32}
                   height={32}
                   priority
-                  className="h-7 w-auto object-contain invert dark:invert-0"
+                  className="h-7 w-auto object-contain dark:invert"
                 />
               </div>
               <div>
