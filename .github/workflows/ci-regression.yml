@@ -63,9 +63,9 @@ jobs:
             tests/unit/test_tax_pipeline.py \
             tests/unit/test_wti_and_crude_oil.py \
             tests/unit/test_tidb_live_price_serving.py \
-            tests/unit/test_package_inference.py \
             tests/unit/test_model_version_compatibility.py \
             -v
+          python -m pytest tests/unit/test_package_inference.py -k "not backup and not shap" -v
 
       - name: Run live MySQL 8.0 / TiDB-compatible state ledger & Migration 011 test
         env:

@@ -461,6 +461,7 @@ class PetroTwinForecastService:
         """Return per-product W4/EW1 state freshness & MLOps monitoring metadata."""
         loaded = self.package is not None and self.inference is not None
         primary = getattr(self.package, "primary", None) if self.package is not None else None
+        last_sync_err = getattr(self, "_last_state_sync_error", None)
         if not loaded or primary is None or not hasattr(primary, "get_state_diagnostics"):
             return {
                 "package_loaded": loaded,
@@ -469,12 +470,12 @@ class PetroTwinForecastService:
                 "model_state_synced": False,
                 "state_freshness_status": "not_applicable" if loaded else "unavailable",
                 "total_lag_cycles": 0,
-                "last_sync_error": self._last_state_sync_error,
+                "last_sync_error": last_sync_err,
                 "persistence_errors": {},
                 "products": {},
             }
 
-        sync_err = self._last_state_sync_error
+        sync_err = last_sync_err
         latest_dates: dict[str, list[str]] | None = None
         try:
             obs_by_product = self._collect_verified_actual_observations()
@@ -848,7 +849,7 @@ class PetroTwinForecastService:
             "model_state_synced": False,
             "state_freshness_status": "unavailable",
             "total_lag_cycles": 0,
-            "last_sync_error": self._last_state_sync_error,
+            "last_sync_error": getattr(self, "_last_state_sync_error", None),
             "persistence_errors": {},
         }
         state_ok = True
