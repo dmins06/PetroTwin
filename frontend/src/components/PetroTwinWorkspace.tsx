@@ -204,7 +204,17 @@ export function PetroTwinWorkspace() {
 
   useEffect(() => {
     let active = true;
-    const todayIso = new Date().toISOString().slice(0, 10);
+    let todayIso: string;
+    try {
+      todayIso = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+    } catch {
+      todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
     petroTwinApi
       .getTaxPolicy(selectedProduct, todayIso)
       .then((res) => {
@@ -223,6 +233,7 @@ export function PetroTwinWorkspace() {
     };
   }, [selectedProduct, locale]);
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending">("all");
   const [historyData, setHistoryData] = useState<ForecastHistoryResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MonitoringMetricsResponse | null>(null);
   const [reconcileHistory, setReconcileHistory] = useState<ReconciliationHistoryResponse | null>(
@@ -1628,83 +1639,235 @@ export function PetroTwinWorkspace() {
                     locale={locale}
                     theme={theme}
                   />
-                  <div className="glass-panel rounded-2xl p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
-                        {locale === "en"
-                          ? `FORECAST_LOG RECORDS (${historyData?.continuous_forecasts?.length ?? 0}) — CLICK TO INSPECT BOG SCENARIOS`
-                          : `NHẬT KÝ DỰ BÁO (${historyData?.continuous_forecasts?.length ?? 0} BẢN GHI) — CHỌN ĐỂ XEM KỊCH BẢN BOG`}
-                      </span>
-                    </div>
-                    {!historyData?.continuous_forecasts?.length ? (
-                      <div className="mt-3">
-                        <EmptyPanel
-                          message={
-                            locale === "en"
-                              ? "No persisted forecast records found for this product yet."
-                              : "Chưa có bản ghi dự báo nào được lưu cho mặt hàng này."
-                          }
-                        />
-                      </div>
-                    ) : (
-                      <div className="mt-3 overflow-x-auto">
-                        <table className="min-w-full divide-y divide-slate-200/70 text-left text-xs dark:divide-white/[0.08]">
-                          <thead className="font-mono text-[10px] uppercase text-slate-500 dark:text-zinc-400">
-                            <tr>
-                              <th className="py-2 pr-3">Forecast ID</th>
-                              <th className="py-2 pr-3">{locale === "en" ? "Created (UTC)" : "Tạo lúc (UTC)"}</th>
-                              <th className="py-2 pr-3">{locale === "en" ? "Target" : "Kỳ mục tiêu"}</th>
-                              <th className="py-2 pr-3 text-right">{locale === "en" ? "No-BOG" : "Không BOG"}</th>
-                              <th className="py-2 pr-3 text-right">{locale === "en" ? "With-BOG" : "Có BOG"}</th>
-                              <th className="py-2 pr-3 text-right">{locale === "en" ? "Actual" : "Thực tế"}</th>
-                              <th className="py-2 pr-3">{locale === "en" ? "Status" : "Trạng thái"}</th>
-                              <th className="py-2 text-right">{locale === "en" ? "Inspect" : "Chi tiết"}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100/80 font-mono text-[11px] tabular-nums dark:divide-white/[0.06]">
-                            {historyData.continuous_forecasts.slice(0, 30).map((row) => (
-                              <tr
-                                key={row.forecast_id}
-                                className="transition-colors hover:bg-white/50 dark:hover:bg-white/[0.04]"
-                              >
-                                <td className="py-2 pr-3 text-slate-900 dark:text-white">{row.forecast_id}</td>
-                                <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
-                                  {formatShortTime(row.forecasted_at_utc)}
-                                </td>
-                                <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
-                                  {formatShortTime(row.target_effective_at_local)}
-                                </td>
-                                <td className="py-2 pr-3 text-right font-semibold text-sky-700 dark:text-sky-300">
-                                  {formatVnd(row.scenario_no_bog, "")}
-                                </td>
-                                <td className="py-2 pr-3 text-right text-slate-600 dark:text-zinc-300">
-                                  {row.scenario_with_bog !== null
-                                    ? formatVnd(row.scenario_with_bog, "")
-                                    : "—"}
-                                </td>
-                                <td className="py-2 pr-3 text-right text-emerald-700 dark:text-emerald-400">
-                                  {row.actual_price !== null ? formatVnd(row.actual_price, "") : "—"}
-                                </td>
-                                <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">{row.status}</td>
-                                <td className="py-2 text-right">
+                  {(() => {
+                    const allRows = historyData?.continuous_forecasts ?? [];
+                    const reconciledRows = allRows.filter((r) => r.status.toLowerCase().includes("reconcil"));
+                    const pendingRows = allRows.filter((r) => !r.status.toLowerCase().includes("reconcil"));
+                    const absErrors = reconciledRows
+                      .map((r) =>
+                        typeof r.abs_error === "number" && Number.isFinite(r.abs_error)
+                          ? r.abs_error
+                          : r.actual_price !== null
+                            ? Math.abs(r.actual_price - r.scenario_no_bog)
+                            : null
+                      )
+                      .filter((v): v is number => v !== null);
+                    const avgMae =
+                      absErrors.length > 0
+                        ? absErrors.reduce((acc, v) => acc + v, 0) / absErrors.length
+                        : null;
+                    const visibleRows =
+                      historyFilter === "reconciled"
+                        ? reconciledRows
+                        : historyFilter === "pending"
+                          ? pendingRows
+                          : allRows;
+
+                    return (
+                      <div className="space-y-4">
+                        {/* Acceptance KPI Summary Strip */}
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <MetricCard
+                            label={locale === "en" ? "Total Forecasts" : "Tổng bản ghi dự đoán"}
+                            value={String(allRows.length)}
+                            sublabel={getProductLabel(selectedProduct, locale)}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Reconciled" : "Đã đối soát thực tế"}
+                            value={String(reconciledRows.length)}
+                            sublabel={
+                              allRows.length > 0
+                                ? `${((reconciledRows.length / allRows.length) * 100).toFixed(1)}%`
+                                : "0%"
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Pending Actual" : "Chờ đối soát"}
+                            value={String(pendingRows.length)}
+                            sublabel={locale === "en" ? "Awaiting official price" : "Chờ giá công bố"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "History MAE" : "Sai số tuyệt đối TB (MAE)"}
+                            value={avgMae !== null ? formatVnd(avgMae, "") : "—"}
+                            sublabel={selectedUnit}
+                          />
+                        </div>
+
+                        <div className="glass-panel rounded-2xl p-5">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
+                            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                              {locale === "en"
+                                ? `FORECAST_LOG (${visibleRows.length}/${allRows.length}) — CLICK TO INSPECT`
+                                : `LỊCH SỬ DỰ ĐOÁN (${visibleRows.length}/${allRows.length} BẢN GHI) — CHỌN ĐỂ NGHIỆM THU`}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex items-center gap-1">
+                                {(
+                                  [
+                                    ["all", locale === "en" ? "All" : "Tất cả"],
+                                    ["reconciled", locale === "en" ? "Reconciled" : "Đã đối soát"],
+                                    ["pending", locale === "en" ? "Pending" : "Chờ đối soát"],
+                                  ] as const
+                                ).map(([key, label]) => (
                                   <button
+                                    key={key}
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedLoggedRow(row);
-                                      setSection("forecast");
-                                    }}
-                                    className="rounded-full border border-slate-300/80 bg-white/70 px-2.5 py-0.5 text-[10px] font-medium text-slate-800 transition hover:border-sky-500 hover:text-sky-700 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:border-sky-400"
+                                    onClick={() => setHistoryFilter(key)}
+                                    className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-medium transition ${
+                                      historyFilter === key
+                                        ? "bg-sky-600 text-white"
+                                        : "border border-slate-200/80 bg-white/60 text-slate-600 hover:border-sky-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300"
+                                    }`}
                                   >
-                                    {locale === "en" ? "LOAD" : "XEM"}
+                                    {label}
                                   </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                                ))}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => void loadProductHistory(selectedProduct)}
+                                className="rounded-lg border border-slate-300/80 bg-white/70 px-2.5 py-1 font-mono text-[10px] font-medium text-slate-700 transition hover:border-sky-500 hover:text-sky-700 dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-200"
+                              >
+                                {locale === "en" ? "Refresh" : "Làm mới"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={forecasting}
+                                onClick={() => void runForecast()}
+                                className="rounded-lg bg-sky-600 px-3 py-1 font-mono text-[10px] font-semibold text-white transition hover:bg-sky-500 disabled:opacity-50"
+                              >
+                                {forecasting
+                                  ? locale === "en"
+                                    ? "Predicting..."
+                                    : "Đang dự đoán..."
+                                  : locale === "en"
+                                    ? "Run Model Forecast"
+                                    : "Chạy dự đoán & lưu"}
+                              </button>
+                            </div>
+                          </div>
+                          {!visibleRows.length ? (
+                            <div className="mt-3">
+                              <EmptyPanel
+                                message={
+                                  locale === "en"
+                                    ? "No forecast records match this filter. Click 'Run Model Forecast' to generate a new prediction."
+                                    : "Chưa có bản ghi dự đoán phù hợp. Nhấn 'Chạy dự đoán & lưu' để model dự đoán ngay và lưu vào lịch sử."
+                                }
+                              />
+                            </div>
+                          ) : (
+                            <div className="mt-3 overflow-x-auto">
+                              <table className="min-w-full divide-y divide-slate-200/70 text-left text-xs dark:divide-white/[0.08]">
+                                <thead className="font-mono text-[10px] uppercase text-slate-500 dark:text-zinc-400">
+                                  <tr>
+                                    <th className="py-2 pr-3">Forecast ID</th>
+                                    <th className="py-2 pr-3">{locale === "en" ? "Created (UTC)" : "Tạo lúc (UTC)"}</th>
+                                    <th className="py-2 pr-3">{locale === "en" ? "Target" : "Kỳ mục tiêu"}</th>
+                                    <th className="py-2 pr-3">{locale === "en" ? "Model" : "Mô hình"}</th>
+                                    <th className="py-2 pr-3 text-right">{locale === "en" ? "No-BOG" : "Không BOG"}</th>
+                                    <th className="py-2 pr-3 text-right">{locale === "en" ? "With-BOG" : "Có BOG"}</th>
+                                    <th className="py-2 pr-3 text-right">{locale === "en" ? "Actual" : "Thực tế"}</th>
+                                    <th className="py-2 pr-3 text-right">{locale === "en" ? "Error" : "Sai số"}</th>
+                                    <th className="py-2 pr-3">{locale === "en" ? "Status" : "Trạng thái"}</th>
+                                    <th className="py-2 text-right">{locale === "en" ? "Inspect" : "Chi tiết"}</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100/80 font-mono text-[11px] tabular-nums dark:divide-white/[0.06]">
+                                  {visibleRows.slice(0, 100).map((row) => {
+                                    const signedDiff =
+                                      row.actual_price !== null
+                                        ? row.scenario_no_bog - row.actual_price
+                                        : null;
+                                    const absErr =
+                                      typeof row.abs_error === "number" && Number.isFinite(row.abs_error)
+                                        ? row.abs_error
+                                        : signedDiff !== null
+                                          ? Math.abs(signedDiff)
+                                          : null;
+                                    const isReconciled = row.status.toLowerCase().includes("reconcil");
+                                    return (
+                                      <tr
+                                        key={row.forecast_id}
+                                        className="transition-colors hover:bg-white/50 dark:hover:bg-white/[0.04]"
+                                      >
+                                        <td className="py-2 pr-3 text-slate-900 dark:text-white">{row.forecast_id}</td>
+                                        <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
+                                          {formatShortTime(row.forecasted_at_utc)}
+                                        </td>
+                                        <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
+                                          {formatShortTime(row.target_effective_at_local)}
+                                        </td>
+                                        <td className="py-2 pr-3 text-[10px] text-slate-500 dark:text-zinc-400">
+                                          {row.model_version}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right font-semibold text-sky-700 dark:text-sky-300">
+                                          {formatVnd(row.scenario_no_bog, "")}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right text-slate-600 dark:text-zinc-300">
+                                          {row.scenario_with_bog !== null
+                                            ? formatVnd(row.scenario_with_bog, "")
+                                            : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right text-emerald-700 dark:text-emerald-400">
+                                          {row.actual_price !== null ? formatVnd(row.actual_price, "") : "—"}
+                                        </td>
+                                        <td
+                                          className={`py-2 pr-3 text-right ${
+                                            absErr === null
+                                              ? "text-slate-400"
+                                              : absErr <= 300
+                                                ? "text-emerald-600 dark:text-emerald-400"
+                                                : absErr <= 800
+                                                  ? "text-amber-600 dark:text-amber-400"
+                                                  : "text-rose-600 dark:text-rose-400"
+                                          }`}
+                                        >
+                                          {signedDiff !== null
+                                            ? `${signedDiff > 0 ? "+" : ""}${Math.round(signedDiff).toLocaleString("vi-VN")}`
+                                            : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3">
+                                          <span
+                                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                              isReconciled
+                                                ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                                : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                            }`}
+                                          >
+                                            {row.status}
+                                          </span>
+                                        </td>
+                                        <td className="py-2 text-right">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setSelectedLoggedRow(row);
+                                              setSection("forecast");
+                                            }}
+                                            className="rounded-full border border-slate-300/80 bg-white/70 px-2.5 py-0.5 text-[10px] font-medium text-slate-800 transition hover:border-sky-500 hover:text-sky-700 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:border-sky-400"
+                                          >
+                                            {locale === "en" ? "LOAD" : "XEM"}
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                              {visibleRows.length > 100 && (
+                                <p className="mt-2 font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+                                  {locale === "en"
+                                    ? `Showing latest 100 of ${visibleRows.length} records.`
+                                    : `Đang hiển thị 100/${visibleRows.length} bản ghi gần nhất.`}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </section>
               )}
 
