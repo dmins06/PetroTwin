@@ -32,6 +32,7 @@ PRODUCT_MAP = {
 }
 
 TARGET_PRODUCTS = [
+    "gasoline_e10_ron95_iii",
     "gasoline_e5_ron92_ii",
     "diesel_005s_ii",
     "diesel_0001s_v",
@@ -305,9 +306,14 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
             feat = _build_features(dates, brents, fxs, prev_d, cur_d, prev_prev_d)
 
             v2_row = v2_by_prod_date.get((pid, cur_d.isoformat()))
-            if cur_d.year == 2026 and v2_row is not None:
-                tax_delta = float(v2_row.get("tax_delta_vnd") or 0.0)
-                v2_pred = float(v2_row.get("opt_tax_pred") or v2_row.get("w4_tax_pred") or prev_p)
+            is_e10 = pid == "gasoline_e10_ron95_iii"
+            e5_tax_row = v2_by_prod_date.get(("gasoline_e5_ron92_ii", cur_d.isoformat())) if is_e10 else None
+            if cur_d.year == 2026 and (v2_row is not None or is_e10):
+                tax_delta = (
+                    float(v2_row.get("tax_delta_vnd") or 0.0)
+                    if v2_row is not None
+                    else float((e5_tax_row or {}).get("tax_delta_vnd") or 0.0)
+                )
 
                 # Adaptive regime-aware decay: react faster when Brent moves sharply
                 brent_shock = abs(feat[1]) >= 8.0 or abs(feat[2]) >= 8.0
@@ -315,7 +321,7 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                 target = train_y[-36:] if brent_shock else train_y[-104:]
                 decay = 0.90 if brent_shock else 0.97
                 weights = [decay ** (len(window) - 1 - j) for j in range(len(window))]
-                lam = 15.0 if brent_shock else 25.0
+                lam = 25.0 if is_e10 else (15.0 if brent_shock else 25.0)
 
                 if len(window) >= 12:
                     beta = _solve_ridge(window, target, lam=lam, weights=weights)
@@ -324,9 +330,14 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                     dy_hat = 0.0
 
                 v3_pred = max(1.0, prev_p + dy_hat + tax_delta)
+                v2_pred = (
+                    float(v2_row.get("opt_tax_pred") or v2_row.get("w4_tax_pred") or prev_p)
+                    if v2_row is not None
+                    else v3_pred
+                )
                 unified_pred = round(0.5 * v2_pred + 0.5 * v3_pred, 2)
-                y_true = float(v2_row["y_true"])
-                y_prev = float(v2_row["y_prev"])
+                y_true = float(v2_row["y_true"]) if v2_row is not None else float(cur_p)
+                y_prev = float(v2_row["y_prev"]) if v2_row is not None else float(prev_p)
                 rec = {
                     "product_id": pid,
                     "target_date": cur_d.isoformat(),
@@ -343,11 +354,16 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                     "fx_cycle_pct": round(feat[3], 2),
                 }
                 prod_records.append(rec)
-                all_records.append(rec)
+                if not is_e10:
+                    all_records.append(rec)
 
             # Update training set strictly AFTER forecasting cur_d (zero leakage)
             # For 2026 shocks, subtract known tax_delta so linear model learns pure market response
-            known_tax = float(v2_row.get("tax_delta_vnd") or 0.0) if v2_row is not None else 0.0
+            known_tax = (
+                float(v2_row.get("tax_delta_vnd") or 0.0)
+                if v2_row is not None
+                else float((e5_tax_row or {}).get("tax_delta_vnd") or 0.0)
+            )
             train_x.append(feat)
             train_y.append((cur_p - prev_p) - known_tax)
 

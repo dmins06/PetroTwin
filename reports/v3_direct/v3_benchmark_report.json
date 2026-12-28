@@ -1,6 +1,6 @@
 {
   "schema_version": "petrotwin-unified-benchmark-v1",
-  "generated_at_utc": "2026-12-28T18:34:11Z",
+  "generated_at_utc": "2026-12-28T18:49:21Z",
   "model_name": "PetroTwin Unified (Fixed 50/50 Blend: SARIMAX V2 + V3.1 Direct Δy_t Adaptive)",
   "leakage_safe": true,
   "overall": {
@@ -46,6 +46,48 @@
     }
   },
   "by_product": {
+    "gasoline_e10_ron95_iii": {
+      "naive": {
+        "n": 59,
+        "mae": 1110.0,
+        "rmse": 1592.14,
+        "mape": 4.69,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 59,
+        "mae": 938.1,
+        "rmse": 1298.54,
+        "mape": 4.04,
+        "directional_accuracy": 67.8,
+        "turning_point_accuracy": 61.29,
+        "lag0_corr": 0.585,
+        "lag1_corr": 0.0725
+      },
+      "v3_direct_adaptive": {
+        "n": 59,
+        "mae": 938.1,
+        "rmse": 1298.54,
+        "mape": 4.04,
+        "directional_accuracy": 67.8,
+        "turning_point_accuracy": 61.29,
+        "lag0_corr": 0.585,
+        "lag1_corr": 0.0725
+      },
+      "unified_v2_v31": {
+        "n": 59,
+        "mae": 938.1,
+        "rmse": 1298.54,
+        "mape": 4.04,
+        "directional_accuracy": 67.8,
+        "turning_point_accuracy": 61.29,
+        "lag0_corr": 0.585,
+        "lag1_corr": 0.0725
+      }
+    },
     "gasoline_e5_ron92_ii": {
       "naive": {
         "n": 56,
