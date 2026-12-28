@@ -1,0 +1,10 @@
+# Preserve exact LF line endings for SHA-256-verified model artifacts & processed datasets
+# (Prevents Windows Git core.autocrlf=true from breaking manifest checksum verification)
+artifacts/models/** text eol=lf
+*.json text eol=lf
+*.csv text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.joblib binary
+*.pkl binary
+*.db binary
