@@ -235,6 +235,7 @@ export function PetroTwinWorkspace() {
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
   const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending" | "backtest">("all");
   const [includeBacktest, setIncludeBacktest] = useState<boolean>(true);
+  const [backtestSource, setBacktestSource] = useState<"v3" | "v2">("v3");
   const [backtestRows, setBacktestRows] = useState<LoggedForecastRow[]>([]);
   const [backtestSummary, setBacktestSummary] = useState<{
     count: number;
@@ -1302,9 +1303,30 @@ export function PetroTwinWorkspace() {
                                   : "Brent/FX trung bình & đà chu kỳ + Adaptive Ridge thích nghi sốc + Tax Engine V2 (chống rò rỉ dữ liệu)"}
                               </p>
                             </div>
-                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                              {locale === "en" ? "Phase-lag check" : "Kiểm chứng trễ pha"}
-                            </span>
+                            <div className="flex items-center gap-1">
+                              {(
+                                [
+                                  ["v3", locale === "en" ? "Plot V3.1 Adaptive" : "Vẽ V3.1 Adaptive"],
+                                  ["v2", locale === "en" ? "Plot V2 (W4)" : "Vẽ V2 (W4)"],
+                                ] as const
+                              ).map(([src, label]) => (
+                                <button
+                                  key={src}
+                                  type="button"
+                                  onClick={() => {
+                                    setBacktestSource(src);
+                                    void loadProductHistory(selectedProduct, src);
+                                  }}
+                                  className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium transition ${
+                                    backtestSource === src
+                                      ? "bg-emerald-600 text-white"
+                                      : "border border-slate-300/80 text-slate-600 hover:border-emerald-400 dark:border-white/15 dark:text-zinc-300"
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                           {(() => {
                             const set = v3Benchmark.product_metrics ?? v3Benchmark.overall;
@@ -2101,6 +2123,7 @@ export function PetroTwinWorkspace() {
                                     const isReconciled = row.status.toLowerCase().includes("reconcil");
                                     const isBacktestOof = row.status === "backtest_oof";
                                     const isBacktest2026 = row.status === "backtest_2026";
+                                    const isBacktestV3 = row.status === "backtest_v3_2026";
                                     return (
                                       <tr
                                         key={row.forecast_id}
@@ -2145,7 +2168,7 @@ export function PetroTwinWorkspace() {
                                         <td className="py-2 pr-3">
                                           <span
                                             className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                                              isReconciled
+                                              isReconciled || isBacktestV3
                                                 ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                                                 : isBacktest2026
                                                   ? "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
@@ -2154,11 +2177,13 @@ export function PetroTwinWorkspace() {
                                                     : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                                             }`}
                                           >
-                                            {isBacktestOof
-                                              ? "OOF 24–25"
-                                              : isBacktest2026
-                                                ? "V2 2026"
-                                                : row.status}
+                                            {isBacktestV3
+                                              ? "V3.1 2026"
+                                              : isBacktestOof
+                                                ? "OOF 24–25"
+                                                : isBacktest2026
+                                                  ? "V2 2026"
+                                                  : row.status}
                                           </span>
                                         </td>
                                         <td className="py-2 text-right">

@@ -229,9 +229,10 @@ export const petroTwinApi = {
     }),
   getModelState: () =>
     requestJson<ModelStateDiagnosticsResponse>("/api/v1/monitoring/model-state"),
-  getBacktestForecasts: (productId?: string) => {
-    const query = productId ? `?product_id=${encodeURIComponent(productId)}` : "";
-    return requestJson<BacktestForecastsResponse>(`/api/v1/forecasts/backtest${query}`);
+  getBacktestForecasts: (productId?: string, source: "v3" | "v2" = "v3") => {
+    const params = new URLSearchParams({ source });
+    if (productId) params.set("product_id", productId);
+    return requestJson<BacktestForecastsResponse>(`/api/v1/forecasts/backtest?${params}`);
   },
   getV3Benchmark: (productId?: string) => {
     const query = productId ? `?product_id=${encodeURIComponent(productId)}` : "";

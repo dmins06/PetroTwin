@@ -522,13 +522,67 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         _tax_cache["backtest_key"] = key
         return rows
 
+    def _load_v3_backtest_rows(request: Request) -> list[dict[str, Any]]:
+        root = _repo_root(request)
+        oof_rows = [r for r in _load_backtest_rows(request) if r["status"] == "backtest_oof"]
+        v3_path = root / "reports/v3_direct/v3_predictions_2026.csv"
+        key = (
+            str(v3_path),
+            v3_path.stat().st_mtime_ns if v3_path.is_file() else 0,
+            _tax_cache.get("backtest_key"),
+        )
+        if _tax_cache.get("v3_bt_key") == key and _tax_cache.get("v3_bt_rows") is not None:
+            return _tax_cache["v3_bt_rows"]
+
+        rows = list(oof_rows)
+        if v3_path.is_file():
+            with v3_path.open("r", encoding="utf-8-sig", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    try:
+                        y_pred = float(r["v3_pred"])
+                        y_true = float(r["y_true"])
+                    except (KeyError, ValueError, TypeError):
+                        continue
+                    t_date = str(r.get("target_date") or "").strip()[:10]
+                    pid = str(r.get("product_id") or "").strip()
+                    rows.append({
+                        "forecast_id": f"v3_{pid}_{t_date}",
+                        "batch_id": "v3_direct_adaptive",
+                        "forecasted_at_utc": f"{t_date}T14:59:59+07:00",
+                        "target_effective_at_local": f"{t_date}T15:00:00+07:00",
+                        "product_id": pid,
+                        "unit_code": "VND/kg" if pid == "fuel_oil_35s" else "VND/liter",
+                        "horizon": 1,
+                        "model_version": "v3.1-direct-dy-adaptive",
+                        "model_role": "backtest_v3_2026",
+                        "trigger_source": "v3_direct_adaptive_2026",
+                        "latest_domestic_price": float(r["y_prev"]) if (r.get("y_prev") or "").strip() else None,
+                        "scenario_no_bog": round(y_pred, 2),
+                        "scenario_with_bog": None,
+                        "assumed_bog_amount": None,
+                        "bog_probability": None,
+                        "actual_price": round(y_true, 2),
+                        "abs_error": round(abs(y_pred - y_true), 2),
+                        "status": "backtest_v3_2026",
+                    })
+        rows.sort(key=lambda x: x["target_effective_at_local"])
+        _tax_cache["v3_bt_rows"] = rows
+        _tax_cache["v3_bt_key"] = key
+        return rows
+
     @app.get("/api/v1/forecasts/backtest", tags=["Forecast"])
     def get_backtest_forecasts(
         request: Request,
         product_id: str | None = Query(default=None, description="Optional product_id filter"),
+        source: str = Query(default="v3", description="2026 prediction source: v3 (Direct Δy_t Adaptive) or v2 (SARIMAX W4)"),
     ) -> dict[str, Any]:
-        all_rows = _load_backtest_rows(request)
+        use_v3 = source.lower() == "v3"
+        all_rows = _load_v3_backtest_rows(request) if use_v3 else _load_backtest_rows(request)
         rows = [r for r in all_rows if product_id is None or r["product_id"] == product_id]
+        # Fallback cleanly to V2 for products not in V3 benchmark (e.g., E10)
+        if use_v3 and product_id and not any(r["status"] == "backtest_v3_2026" for r in rows):
+            all_rows = _load_backtest_rows(request)
+            rows = [r for r in all_rows if r["product_id"] == product_id]
         n = len(rows)
         if n > 0:
             errs = [r["scenario_no_bog"] - r["actual_price"] for r in rows if r["actual_price"] is not None]
