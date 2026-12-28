@@ -288,6 +288,7 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
             v2_by_prod_date[(r["product_id"], r["target_date"][:10])] = r
 
     all_records: list[dict[str, Any]] = []
+    all_csv_records: list[dict[str, Any]] = []
     by_product: dict[str, Any] = {}
 
     for pid in TARGET_PRODUCTS:
@@ -354,6 +355,7 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                     "fx_cycle_pct": round(feat[3], 2),
                 }
                 prod_records.append(rec)
+                all_csv_records.append(rec)
                 if not is_e10:
                     all_records.append(rec)
 
@@ -418,9 +420,9 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
         "fx_cycle_pct",
     ]
     with (out_dir / "v3_predictions_2026.csv").open("w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=cols)
+        w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
         w.writeheader()
-        w.writerows(all_records)
+        w.writerows(all_csv_records)
     return report
 
 
