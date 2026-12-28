@@ -1261,8 +1261,8 @@ export function PetroTwinWorkspace() {
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                             {locale === "en"
-                              ? `Scored on n=${backtestSummary.eval_count ?? backtestSummary.count} real cycles (Unified 50/50 + valid OOF)`
-                              : `Tính trên n=${backtestSummary.eval_count ?? backtestSummary.count} kỳ thực tế (Unified 50/50 + OOF hợp lệ)`}
+                              ? `Scored on n=${backtestSummary.eval_count ?? backtestSummary.count} real cycles (Unified Adaptive + valid OOF)`
+                              : `Tính trên n=${backtestSummary.eval_count ?? backtestSummary.count} kỳ thực tế (Unified Adaptive + OOF hợp lệ)`}
                             {(backtestSummary.fallback_excluded ?? 0) > 0
                               ? locale === "en"
                                 ? ` · ${backtestSummary.fallback_excluded} cold-start fallback rows excluded from KPI`

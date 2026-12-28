@@ -747,6 +747,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
             "generated_at_utc": rep.get("generated_at_utc"),
             "model_name": rep.get("model_name"),
             "leakage_safe": rep.get("leakage_safe", True),
+            "crack_spread_active": bool(rep.get("crack_spread_active", False)),
             "overall": rep.get("overall"),
             "product_id": product_id,
             "product_metrics": prod_metrics,
