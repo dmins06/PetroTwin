@@ -229,7 +229,7 @@ export const petroTwinApi = {
     }),
   getModelState: () =>
     requestJson<ModelStateDiagnosticsResponse>("/api/v1/monitoring/model-state"),
-  getBacktestForecasts: (productId?: string, source: "v3" | "v2" = "v3") => {
+  getBacktestForecasts: (productId?: string, source: "unified" | "v3" | "v2" = "unified") => {
     const params = new URLSearchParams({ source });
     if (productId) params.set("product_id", productId);
     return requestJson<BacktestForecastsResponse>(`/api/v1/forecasts/backtest?${params}`);

@@ -235,7 +235,6 @@ export function PetroTwinWorkspace() {
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
   const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending" | "backtest">("all");
   const [includeBacktest, setIncludeBacktest] = useState<boolean>(true);
-  const [backtestSource, setBacktestSource] = useState<"v3" | "v2">("v3");
   const [backtestRows, setBacktestRows] = useState<LoggedForecastRow[]>([]);
   const [backtestSummary, setBacktestSummary] = useState<{
     count: number;
@@ -1294,46 +1293,28 @@ export function PetroTwinWorkspace() {
                             <div>
                               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#EAECEF]">
                                 {locale === "en"
-                                  ? `V3.1 Direct Δy_t vs SARIMAX V2 (2026 Benchmark · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Overall"})`
-                                  : `So sánh kiểm chứng V3.1 Direct Δy_t vs SARIMAX V2 (2026 · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Tổng hợp"})`}
+                                  ? `PetroTwin Unified Model Evaluation (2026 · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Overall"})`
+                                  : `Kiểm chứng Mô hình Thống nhất PetroTwin Unified (2026 · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Tổng hợp"})`}
                               </h3>
                               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#848E9C]">
                                 {locale === "en"
-                                  ? "Intra-cycle Brent/FX momentum + regime-aware adaptive Ridge + Tax Engine V2 (strictly leakage-safe)"
-                                  : "Brent/FX trung bình & đà chu kỳ + Adaptive Ridge thích nghi sốc + Tax Engine V2 (chống rò rỉ dữ liệu)"}
+                                  ? "Fixed 50/50 ensemble: 50% SARIMAX V2 (W4 + Tax) + 50% V3.1 Direct Δy_t Adaptive (zero weight tuning / no leakage)"
+                                  : "Tổng hợp cố định 50/50: 50% SARIMAX V2 + 50% V3.1 Direct Δy_t Adaptive (không tinh chỉnh trọng số / không leakage)"}
                               </p>
                             </div>
-                            <div className="flex items-center gap-1">
-                              {(
-                                [
-                                  ["v3", locale === "en" ? "Plot V3.1 Adaptive" : "Vẽ V3.1 Adaptive"],
-                                  ["v2", locale === "en" ? "Plot V2 (W4)" : "Vẽ V2 (W4)"],
-                                ] as const
-                              ).map(([src, label]) => (
-                                <button
-                                  key={src}
-                                  type="button"
-                                  onClick={() => {
-                                    setBacktestSource(src);
-                                    void loadProductHistory(selectedProduct, src);
-                                  }}
-                                  className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium transition ${
-                                    backtestSource === src
-                                      ? "bg-emerald-600 text-white"
-                                      : "border border-slate-300/80 text-slate-600 hover:border-emerald-400 dark:border-white/15 dark:text-zinc-300"
-                                  }`}
-                                >
-                                  {label}
-                                </button>
-                              ))}
-                            </div>
+                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              {locale === "en" ? "Active · Unified 50/50" : "Đang hiển thị · Unified 50/50"}
+                            </span>
                           </div>
                           {(() => {
                             const set = v3Benchmark.product_metrics ?? v3Benchmark.overall;
                             const rows = [
                               { name: "Naive (y_prev)", m: set.naive, highlight: false },
                               { name: "SARIMAX V2 (W4 + Tax)", m: set.sarimax_v2, highlight: false },
-                              { name: "V3.1 Direct Δy_t + Adaptive", m: set.v3_direct_adaptive, highlight: true },
+                              { name: "V3.1 Direct Δy_t Adaptive", m: set.v3_direct_adaptive, highlight: false },
+                              ...(set.unified_v2_v31
+                                ? [{ name: "PetroTwin Unified (50% V2 + 50% V3.1)", m: set.unified_v2_v31, highlight: true }]
+                                : []),
                             ];
                             return (
                               <div className="mt-2 overflow-x-auto">
@@ -2123,69 +2104,74 @@ export function PetroTwinWorkspace() {
                                     const isReconciled = row.status.toLowerCase().includes("reconcil");
                                     const isBacktestOof = row.status === "backtest_oof";
                                     const isBacktest2026 = row.status === "backtest_2026";
-                                    const isBacktestV3 = row.status === "backtest_v3_2026";
+                                    const isBacktestV3 =
+                                      row.status === "backtest_v3_2026" ||
+                                      row.status === "backtest_unified_2026";
+                                    const isBacktestUnified = row.status === "backtest_unified_2026";
                                     return (
                                       <tr
-                                        key={row.forecast_id}
-                                        className="transition-colors hover:bg-white/50 dark:hover:bg-white/[0.04]"
-                                      >
-                                        <td className="py-2 pr-3 text-slate-900 dark:text-white">{row.forecast_id}</td>
-                                        <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
-                                          {formatShortTime(row.forecasted_at_utc)}
-                                        </td>
-                                        <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
-                                          {formatShortTime(row.target_effective_at_local)}
-                                        </td>
-                                        <td className="py-2 pr-3 text-[10px] text-slate-500 dark:text-zinc-400">
-                                          {row.model_version}
-                                        </td>
-                                        <td className="py-2 pr-3 text-right font-semibold text-sky-700 dark:text-sky-300">
-                                          {formatVnd(row.scenario_no_bog, "")}
-                                        </td>
-                                        <td className="py-2 pr-3 text-right text-slate-600 dark:text-zinc-300">
-                                          {row.scenario_with_bog !== null
-                                            ? formatVnd(row.scenario_with_bog, "")
-                                            : "—"}
-                                        </td>
-                                        <td className="py-2 pr-3 text-right text-emerald-700 dark:text-emerald-400">
-                                          {row.actual_price !== null ? formatVnd(row.actual_price, "") : "—"}
-                                        </td>
-                                        <td
-                                          className={`py-2 pr-3 text-right ${
-                                            absErr === null
-                                              ? "text-slate-400"
-                                              : absErr <= 300
-                                                ? "text-emerald-600 dark:text-emerald-400"
-                                                : absErr <= 800
-                                                  ? "text-amber-600 dark:text-amber-400"
-                                                  : "text-rose-600 dark:text-rose-400"
-                                          }`}
-                                        >
-                                          {signedDiff !== null
-                                            ? `${signedDiff > 0 ? "+" : ""}${Math.round(signedDiff).toLocaleString("vi-VN")}`
-                                            : "—"}
-                                        </td>
-                                        <td className="py-2 pr-3">
-                                          <span
-                                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                                              isReconciled || isBacktestV3
-                                                ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                                : isBacktest2026
-                                                  ? "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                                                  : isBacktestOof
-                                                    ? "border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300"
-                                                    : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                                            }`}
-                                          >
-                                            {isBacktestV3
-                                              ? "V3.1 2026"
-                                              : isBacktestOof
-                                                ? "OOF 24–25"
-                                                : isBacktest2026
-                                                  ? "V2 2026"
-                                                  : row.status}
-                                          </span>
-                                        </td>
+                                         key={row.forecast_id}
+                                         className="transition-colors hover:bg-white/50 dark:hover:bg-white/[0.04]"
+                                       >
+                                         <td className="py-2 pr-3 text-slate-900 dark:text-white">{row.forecast_id}</td>
+                                         <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
+                                           {formatShortTime(row.forecasted_at_utc)}
+                                         </td>
+                                         <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
+                                           {formatShortTime(row.target_effective_at_local)}
+                                         </td>
+                                         <td className="py-2 pr-3 text-[10px] text-slate-500 dark:text-zinc-400">
+                                           {row.model_version}
+                                         </td>
+                                         <td className="py-2 pr-3 text-right font-semibold text-sky-700 dark:text-sky-300">
+                                           {formatVnd(row.scenario_no_bog, "")}
+                                         </td>
+                                         <td className="py-2 pr-3 text-right text-slate-600 dark:text-zinc-300">
+                                           {row.scenario_with_bog !== null
+                                             ? formatVnd(row.scenario_with_bog, "")
+                                             : "—"}
+                                         </td>
+                                         <td className="py-2 pr-3 text-right text-emerald-700 dark:text-emerald-400">
+                                           {row.actual_price !== null ? formatVnd(row.actual_price, "") : "—"}
+                                         </td>
+                                         <td
+                                           className={`py-2 pr-3 text-right ${
+                                             absErr === null
+                                               ? "text-slate-400"
+                                               : absErr <= 300
+                                                 ? "text-emerald-600 dark:text-emerald-400"
+                                                 : absErr <= 800
+                                                   ? "text-amber-600 dark:text-amber-400"
+                                                   : "text-rose-600 dark:text-rose-400"
+                                           }`}
+                                         >
+                                           {signedDiff !== null
+                                             ? `${signedDiff > 0 ? "+" : ""}${Math.round(signedDiff).toLocaleString("vi-VN")}`
+                                             : "—"}
+                                         </td>
+                                         <td className="py-2 pr-3">
+                                           <span
+                                             className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                               isReconciled || isBacktestV3
+                                                 ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                                 : isBacktest2026
+                                                   ? "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                                                   : isBacktestOof
+                                                     ? "border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                                                     : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                             }`}
+                                           >
+                                             {isBacktestUnified
+                                               ? "Unified 2026"
+                                               : isBacktestV3
+                                                 ? "V3.1 2026"
+                                                 : isBacktestOof
+                                                   ? "OOF 24–25"
+                                                   : isBacktest2026
+                                                     ? "V2 2026"
+                                                     : row.status}
+                                           </span>
+                                         </td>
                                         <td className="py-2 text-right">
                                           <button
                                             type="button"

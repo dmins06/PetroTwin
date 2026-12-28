@@ -324,6 +324,7 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                     dy_hat = 0.0
 
                 v3_pred = max(1.0, prev_p + dy_hat + tax_delta)
+                unified_pred = round(0.5 * v2_pred + 0.5 * v3_pred, 2)
                 y_true = float(v2_row["y_true"])
                 y_prev = float(v2_row["y_prev"])
                 rec = {
@@ -334,6 +335,7 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                     "naive_pred": round(y_prev, 2),
                     "v2_pred": round(v2_pred, 2),
                     "v3_pred": round(v3_pred, 2),
+                    "unified_pred": unified_pred,
                     "tax_delta_vnd": round(tax_delta, 2),
                     "regime_shock": brent_shock,
                     "brent_cycle_pct": round(feat[1], 2),
@@ -353,24 +355,27 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
             "naive": compute_metrics(prod_records, "naive_pred"),
             "sarimax_v2": compute_metrics(prod_records, "v2_pred"),
             "v3_direct_adaptive": compute_metrics(prod_records, "v3_pred"),
+            "unified_v2_v31": compute_metrics(prod_records, "unified_pred"),
         }
 
     overall = {
         "naive": compute_metrics(all_records, "naive_pred"),
         "sarimax_v2": compute_metrics(all_records, "v2_pred"),
         "v3_direct_adaptive": compute_metrics(all_records, "v3_pred"),
+        "unified_v2_v31": compute_metrics(all_records, "unified_pred"),
     }
 
     report = {
-        "schema_version": "petrotwin-v3-benchmark-v1",
+        "schema_version": "petrotwin-unified-benchmark-v1",
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "model_name": "V3.1 Direct Δy_t (Intra-Cycle Brent/FX + Adaptive Weighted Ridge + Tax Engine)",
+        "model_name": "PetroTwin Unified (Fixed 50/50 Blend: SARIMAX V2 + V3.1 Direct Δy_t Adaptive)",
         "leakage_safe": True,
         "overall": overall,
         "by_product": by_product,
         "notes": [
             "All features strictly use market observations dated < target_date.",
-            "Weights decay faster (0.90, window=36) when intra-cycle or 3d Brent move >= 8%.",
+            "Fixed equal weights 0.50 * SARIMAX_V2 + 0.50 * V3.1_Direct (zero weight tuning / no 2026 overfitting).",
+            "Weights in V3.1 decay faster (0.90, window=36) when intra-cycle or 3d Brent move >= 8%.",
             "Known statutory tax_delta_vnd from Tax Policy Engine V2 is added deterministically.",
             "Zero external dependencies; reproduces cleanly via `python3 src/petrotwin/models/v3_benchmark.py`.",
         ],
@@ -389,6 +394,7 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
         "naive_pred",
         "v2_pred",
         "v3_pred",
+        "unified_pred",
         "tax_delta_vnd",
         "regime_shock",
         "brent_cycle_pct",
@@ -406,7 +412,7 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[3]
     rep = run_benchmark(root)
     print("=== OVERALL 2026 BENCHMARK (n=%s) ===" % rep["overall"]["naive"]["n"])
-    for k in ("naive", "sarimax_v2", "v3_direct_adaptive"):
+    for k in ("naive", "sarimax_v2", "v3_direct_adaptive", "unified_v2_v31"):
         m = rep["overall"][k]
         print(
             f"  {k:20s} MAE={m['mae']:7.2f}  RMSE={m['rmse']:7.2f}  MAPE={m['mape']:5.2f}%  "

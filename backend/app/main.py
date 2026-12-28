@@ -522,40 +522,46 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         _tax_cache["backtest_key"] = key
         return rows
 
-    def _load_v3_backtest_rows(request: Request) -> list[dict[str, Any]]:
+    def _load_v3_backtest_rows(request: Request, *, unified: bool = True) -> list[dict[str, Any]]:
         root = _repo_root(request)
         oof_rows = [r for r in _load_backtest_rows(request) if r["status"] == "backtest_oof"]
         v3_path = root / "reports/v3_direct/v3_predictions_2026.csv"
+        cache_tag = "unified_bt" if unified else "v3_bt"
         key = (
             str(v3_path),
             v3_path.stat().st_mtime_ns if v3_path.is_file() else 0,
             _tax_cache.get("backtest_key"),
+            unified,
         )
-        if _tax_cache.get("v3_bt_key") == key and _tax_cache.get("v3_bt_rows") is not None:
-            return _tax_cache["v3_bt_rows"]
+        if _tax_cache.get(f"{cache_tag}_key") == key and _tax_cache.get(f"{cache_tag}_rows") is not None:
+            return _tax_cache[f"{cache_tag}_rows"]
 
         rows = list(oof_rows)
+        col = "unified_pred" if unified else "v3_pred"
+        status_label = "backtest_unified_2026" if unified else "backtest_v3_2026"
+        model_ver = "petrotwin-unified-v2-v3.1" if unified else "v3.1-direct-dy-adaptive"
+        prefix = "uni" if unified else "v3"
         if v3_path.is_file():
             with v3_path.open("r", encoding="utf-8-sig", newline="") as fh:
                 for r in csv.DictReader(fh):
                     try:
-                        y_pred = float(r["v3_pred"])
+                        y_pred = float(r.get(col) or r["v3_pred"])
                         y_true = float(r["y_true"])
                     except (KeyError, ValueError, TypeError):
                         continue
                     t_date = str(r.get("target_date") or "").strip()[:10]
                     pid = str(r.get("product_id") or "").strip()
                     rows.append({
-                        "forecast_id": f"v3_{pid}_{t_date}",
-                        "batch_id": "v3_direct_adaptive",
+                        "forecast_id": f"{prefix}_{pid}_{t_date}",
+                        "batch_id": "unified_v2_v31" if unified else "v3_direct_adaptive",
                         "forecasted_at_utc": f"{t_date}T14:59:59+07:00",
                         "target_effective_at_local": f"{t_date}T15:00:00+07:00",
                         "product_id": pid,
                         "unit_code": "VND/kg" if pid == "fuel_oil_35s" else "VND/liter",
                         "horizon": 1,
-                        "model_version": "v3.1-direct-dy-adaptive",
-                        "model_role": "backtest_v3_2026",
-                        "trigger_source": "v3_direct_adaptive_2026",
+                        "model_version": model_ver,
+                        "model_role": status_label,
+                        "trigger_source": "unified_50_50_v2_v31" if unified else "v3_direct_adaptive_2026",
                         "latest_domestic_price": float(r["y_prev"]) if (r.get("y_prev") or "").strip() else None,
                         "scenario_no_bog": round(y_pred, 2),
                         "scenario_with_bog": None,
@@ -563,24 +569,32 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                         "bog_probability": None,
                         "actual_price": round(y_true, 2),
                         "abs_error": round(abs(y_pred - y_true), 2),
-                        "status": "backtest_v3_2026",
+                        "status": status_label,
                     })
         rows.sort(key=lambda x: x["target_effective_at_local"])
-        _tax_cache["v3_bt_rows"] = rows
-        _tax_cache["v3_bt_key"] = key
+        _tax_cache[f"{cache_tag}_rows"] = rows
+        _tax_cache[f"{cache_tag}_key"] = key
         return rows
 
     @app.get("/api/v1/forecasts/backtest", tags=["Forecast"])
     def get_backtest_forecasts(
         request: Request,
         product_id: str | None = Query(default=None, description="Optional product_id filter"),
-        source: str = Query(default="v3", description="2026 prediction source: v3 (Direct Δy_t Adaptive) or v2 (SARIMAX W4)"),
+        source: str = Query(
+            default="unified",
+            description="2026 prediction source: unified (50/50 V2+V3.1), v3 (Direct Δy_t), or v2 (SARIMAX W4)",
+        ),
     ) -> dict[str, Any]:
-        use_v3 = source.lower() == "v3"
-        all_rows = _load_v3_backtest_rows(request) if use_v3 else _load_backtest_rows(request)
+        src = source.lower()
+        if src == "v2":
+            all_rows = _load_backtest_rows(request)
+        elif src == "v3":
+            all_rows = _load_v3_backtest_rows(request, unified=False)
+        else:
+            all_rows = _load_v3_backtest_rows(request, unified=True)
         rows = [r for r in all_rows if product_id is None or r["product_id"] == product_id]
-        # Fallback cleanly to V2 for products not in V3 benchmark (e.g., E10)
-        if use_v3 and product_id and not any(r["status"] == "backtest_v3_2026" for r in rows):
+        # Fallback cleanly to V2 for products not in unified/V3 benchmark (e.g., E10)
+        if src != "v2" and product_id and not any(r["status"] in ("backtest_unified_2026", "backtest_v3_2026") for r in rows):
             all_rows = _load_backtest_rows(request)
             rows = [r for r in all_rows if r["product_id"] == product_id]
         n = len(rows)

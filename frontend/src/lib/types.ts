@@ -437,12 +437,14 @@ export interface V3BenchmarkResponse {
     naive: V3MetricSet;
     sarimax_v2: V3MetricSet;
     v3_direct_adaptive: V3MetricSet;
+    unified_v2_v31?: V3MetricSet;
   };
   product_id: string | null;
   product_metrics: {
     naive: V3MetricSet;
     sarimax_v2: V3MetricSet;
     v3_direct_adaptive: V3MetricSet;
+    unified_v2_v31?: V3MetricSet;
   } | null;
   notes: string[];
 }
