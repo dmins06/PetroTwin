@@ -27,6 +27,16 @@ from petrotwin.taxes.temporal import TaxPolicyRepository
 TAX_ENGINE_VERSION = "petrotwin-tax-engine-v2.0.0"
 DEFAULT_TAX_POLICY_CSV = Path("data/processed/taxes/tax_policy_history.csv")
 
+PRODUCT_PRICE_UNITS: dict[str, str] = {
+    "fuel_oil_35s": "VND/kg",
+    "fuel_oil_3s": "VND/kg",
+}
+
+BIOFUEL_FOSSIL_SHARES: dict[str, float] = {
+    "gasoline_e5_ron92_ii": 0.95,
+    "gasoline_e10_ron95_iii": 0.90,
+}
+
 
 def _to_date(value: date | datetime | str) -> date:
     if isinstance(value, datetime):
@@ -160,6 +170,8 @@ class TaxPolicyEngine:
         target_date: date | datetime | str,
         as_of_date: date | datetime | str | None = None,
         cif_plus_import_duty_vnd: float | None = None,
+        price_unit: str | None = None,
+        biofuel_fossil_share: float | None = None,
     ) -> PolicyDeltaResult:
         """Compute verified Method B incremental tax policy delta between reference_date and target_date.
 
@@ -195,6 +207,9 @@ class TaxPolicyEngine:
             }
         )
 
+        if biofuel_fossil_share is not None and not (0.0 < biofuel_fossil_share <= 1.0):
+            raise ValueError("biofuel_fossil_share must be in (0, 1].")
+
         ref_vat = ref_snap.vat.effective_cash_rate()
         tgt_vat = tgt_snap.vat.effective_cash_rate()
         ref_ept = ref_snap.ept.effective_cash_amount()
@@ -209,6 +224,21 @@ class TaxPolicyEngine:
             f"Baseline SARIMAX price ({baseline_price_vnd:.2f} VND) embeds tax regime active on {ref_date.isoformat()}.",
             "Statutory cascade: EPT is included in the VAT tax base (Decree 95/2021 & Decree 80/2023).",
         ]
+
+        if fuel_type in BIOFUEL_FOSSIL_SHARES:
+            if biofuel_fossil_share is not None:
+                if ref_ept is not None:
+                    ref_ept *= biofuel_fossil_share
+                if tgt_ept is not None:
+                    tgt_ept *= biofuel_fossil_share
+                assumptions.append(
+                    f"Applied caller-supplied fossil gasoline share {biofuel_fossil_share:.2f} to {fuel_type} EPT."
+                )
+            else:
+                assumptions.append(
+                    f"Biofuel note: statutory EPT applies only to fossil gasoline fraction "
+                    f"(typical {BIOFUEL_FOSSIL_SHARES[fuel_type]:.0%} for {fuel_type}); raw statutory rate used without blend assumption."
+                )
 
         if tgt_snap.import_duty_weighted.verification_status != "verified":
             unverified_components.append("IMPORT_DUTY:weighted_average_actual")
@@ -298,17 +328,36 @@ class TaxPolicyEngine:
         # Exact Method B algebraic decomposition for VAT + EPT (no unobserved CIF required):
         # P_ref = P_pre_vat * (1 + vat_ref/100)  =>  P_pre_vat = P_ref / (1 + vat_ref/100)
         pre_vat_ref = baseline_price_vnd / (1.0 + ref_vat / 100.0)
-        raw_ept_diff = tgt_ept - ref_ept
-        # Step 1: EPT delta (evaluated at target VAT multiplier)
-        ept_delta_vnd = raw_ept_diff * (1.0 + tgt_vat / 100.0)
+        expected_price_unit = price_unit or PRODUCT_PRICE_UNITS.get(fuel_type, "VND/liter")
+        ept_unit = tgt_snap.ept.tax_unit or ref_snap.ept.tax_unit or "VND/liter"
+        unit_mismatch = ept_changed and (ept_unit != expected_price_unit)
+
+        status = "verified_exact"
+        if unit_mismatch:
+            ept_delta_vnd = 0.0
+            status = "partial_verified_missing_base"
+            missing_inputs.append(
+                f"EPT unit ({ept_unit}) does not match {fuel_type} price unit ({expected_price_unit}); "
+                "EPT delta is NOT added without density conversion."
+            )
+            unverified_components.append("EPT_unit_mismatch")
+            formula_steps.append(
+                f"EPT unit mismatch ({ept_unit} vs {expected_price_unit}): EPT delta held at 0.00 VND."
+            )
+        else:
+            raw_ept_diff = tgt_ept - ref_ept
+            # Step 1: EPT delta (evaluated at target VAT multiplier)
+            ept_delta_vnd = raw_ept_diff * (1.0 + tgt_vat / 100.0)
+            formula_steps.append(
+                f"EPT retail delta = ({tgt_ept:.2f} - {ref_ept:.2f}) * (1 + {tgt_vat}/100) = {ept_delta_vnd:+.2f} VND"
+            )
+
         # Step 2: Pure VAT rate delta on existing pre-VAT price
         vat_delta_vnd = pre_vat_ref * ((tgt_vat - ref_vat) / 100.0)
 
-        formula_steps.append(
-            f"P_pre_vat_ref = {baseline_price_vnd:.2f} / (1 + {ref_vat}/100) = {pre_vat_ref:.2f} VND"
-        )
-        formula_steps.append(
-            f"EPT retail delta = ({tgt_ept:.2f} - {ref_ept:.2f}) * (1 + {tgt_vat}/100) = {ept_delta_vnd:+.2f} VND"
+        formula_steps.insert(
+            0,
+            f"P_pre_vat_ref = {baseline_price_vnd:.2f} / (1 + {ref_vat}/100) = {pre_vat_ref:.2f} VND",
         )
         formula_steps.append(
             f"VAT rate delta = {pre_vat_ref:.2f} * ({tgt_vat} - {ref_vat})/100 = {vat_delta_vnd:+.2f} VND"
@@ -316,7 +365,6 @@ class TaxPolicyEngine:
 
         # Step 3: SCT delta (only computable if caller supplies verified CIF+ImportDuty base)
         sct_delta_vnd: float | None = 0.0
-        status = "verified_exact"
         if sct_changed:
             assert ref_sct is not None and tgt_sct is not None
             if cif_plus_import_duty_vnd is not None and cif_plus_import_duty_vnd > 0:
@@ -442,9 +490,18 @@ class TaxPolicyEngine:
                 ):
                     base_imp = 0.0
                 if base_imp is not None:
-                    imp_delta = cif_vnd * ((hypothetical_import_duty_rate - base_imp) / 100.0) * (1.0 + tgt_vat / 100.0)
+                    effective_tgt_sct = tgt_sct if tgt_sct is not None else 0.0
+                    imp_delta = (
+                        cif_vnd
+                        * ((hypothetical_import_duty_rate - base_imp) / 100.0)
+                        * (1.0 + effective_tgt_sct / 100.0)
+                        * (1.0 + tgt_vat / 100.0)
+                    )
                     total_delta += imp_delta
-                    formula_steps.append(f"Hypothetical Import Duty delta = {imp_delta:+.2f} VND")
+                    formula_steps.append(
+                        f"Hypothetical Import Duty delta = {cif_vnd:.2f} * ({hypothetical_import_duty_rate} - {base_imp})/100 "
+                        f"* (1 + {effective_tgt_sct}/100) * (1 + {tgt_vat}/100) = {imp_delta:+.2f} VND"
+                    )
                 else:
                     missing_inputs.append("Baseline weighted_average_actual import duty is unverified; cannot compute import duty delta.")
                     unverified_components.append("IMPORT_DUTY:weighted_average_actual")

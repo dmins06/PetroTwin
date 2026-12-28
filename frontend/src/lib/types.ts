@@ -368,4 +368,35 @@ export interface TaxScenarioResponse {
   applied_assumptions: string[];
   missing_inputs: string[];
   verification_status: string;
+  trace?: {
+    engine_version: string;
+    method: string;
+    reference_documents: string[];
+    target_documents: string[];
+    formula_steps: string[];
+    applied_assumptions: string[];
+    missing_inputs: string[];
+    unverified_components: string[];
+  };
+}
+
+export interface ProductModelState {
+  state_freshness_status: string;
+  state_lag_cycles?: number;
+  last_observed_at?: string | null;
+  latest_official_at?: string | null;
+  persistence_error?: string | null;
+}
+
+export interface ModelStateDiagnosticsResponse {
+  package_loaded: boolean;
+  model_package_id: string | null;
+  model_package_version: string | null;
+  model_state_synced: boolean;
+  state_freshness_status: string;
+  total_lag_cycles: number;
+  last_sync_error: string | null;
+  persistence_errors: Record<string, string>;
+  products: Record<string, ProductModelState>;
+  diagnostics_cached_at_utc?: string | null;
 }

@@ -133,11 +133,16 @@ function StepLineChart({
   const vals = valid.map((v) => v.val);
   const minV = Math.min(0, ...vals);
   const maxV = Math.max(...vals, minV + 1);
-  const xStep = valid.length > 1 ? (w - padL - padR) / (valid.length - 1) : 0;
+  const times = valid.map((v) => Date.parse(v.date));
+  const minT = Math.min(...times);
+  const maxT = Math.max(...times);
+  const spanT = maxT - minT;
+  const xForTime = (t: number) =>
+    spanT > 0 ? padL + ((t - minT) / spanT) * (w - padL - padR) : (padL + w - padR) / 2;
 
   const points: string[] = [];
   valid.forEach((pt, idx) => {
-    const x = padL + idx * xStep;
+    const x = xForTime(times[idx]);
     const y = padT + ((maxV - pt.val) / (maxV - minV)) * (h - padT - padB);
     if (idx > 0) {
       const prevY =
@@ -177,16 +182,30 @@ function StepLineChart({
   );
 }
 
+function getVietnamTodayIso(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
+}
+
 export function TaxIntelligenceSection({
   mode,
   productId,
   locale,
   baselineForecastPrice,
 }: TaxIntelligenceSectionProps) {
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => getVietnamTodayIso(), []);
   const [taxPolicy, setTaxPolicy] = useState<TaxPolicyResponse | null>(null);
   const [taxHistory, setTaxHistory] = useState<TaxHistoryItem[]>([]);
   const [crudeOil, setCrudeOil] = useState<CrudeOilMarketResponse | null>(null);
+  const [modelState, setModelState] = useState<import("@/lib/types").ModelStateDiagnosticsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
@@ -215,6 +234,19 @@ export function TaxIntelligenceSection({
           if (active) setLocalError(err instanceof Error ? err.message : "Tax policy endpoint unavailable");
         }),
     ];
+
+    if (mode === "overview" || mode === "forecast") {
+      tasks.push(
+        petroTwinApi
+          .getModelState()
+          .then((res) => {
+            if (active) setModelState(res);
+          })
+          .catch(() => {
+            /* Graceful degradation when older backend is serving */
+          })
+      );
+    }
 
     if (mode === "market") {
       tasks.push(
@@ -534,15 +566,68 @@ export function TaxIntelligenceSection({
               valueAccessor={(it) => it.tax_amount}
               color="#10B981"
             />
+            <StepLineChart
+              title={locale === "en" ? "Special Consumption Tax — SCT (%)" : "Lịch sử Thuế TTĐB — SCT (%)"}
+              unit="%"
+              items={pctHistory.filter((p) => p.tax_type === "SCT")}
+              valueAccessor={(it) =>
+                it.tax_status === "not_taxable" ? 0 : it.tax_rate
+              }
+              color="#8B5CF6"
+            />
+            <StepLineChart
+              title={locale === "en" ? "Import Duty MFN Ceiling (%)" : "Lịch sử Thuế NK ưu đãi — MFN (%)"}
+              unit="%"
+              items={pctHistory.filter(
+                (p) => p.tax_type === "IMPORT_DUTY" && p.import_tax_regime === "MFN"
+              )}
+              valueAccessor={(it) =>
+                it.tax_status === "zero_rated" ? 0 : it.tax_rate
+              }
+              color="#F59E0B"
+            />
           </div>
         </div>
       </section>
     );
   }
 
-  // mode === "forecast": Tax Impact Breakdown + Tax What-If Simulator
+  // mode === "forecast": Prediction Status + Tax Impact Breakdown + Tax What-If Simulator
+  const productState = modelState?.products?.[productId];
+  const overallStatus = modelState?.state_freshness_status ?? "unavailable";
+  const statusToneClass =
+    overallStatus === "synced"
+      ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      : overallStatus === "lagging"
+        ? "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+        : "border-slate-300/60 bg-slate-500/10 text-slate-700 dark:text-slate-300";
+
   return (
     <section className="glass-panel rounded-2xl p-4 space-y-4">
+      {modelState && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white/40 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-slate-800 dark:text-[#EAECEF]">
+              {locale === "en" ? "Prediction Engine Status:" : "Trạng thái mô hình dự báo:"}
+            </span>
+            <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium ${statusToneClass}`}>
+              {overallStatus.toUpperCase()}
+            </span>
+            <span className="font-mono text-[11px] text-slate-500 dark:text-[#848E9C]">
+              lag: {modelState.total_lag_cycles} {locale === "en" ? "cycles" : "kỳ"}
+            </span>
+          </div>
+          {productState && (
+            <div className="font-mono text-[11px] text-slate-600 dark:text-[#848E9C]">
+              {productId}: <strong>{productState.state_freshness_status}</strong>
+              {typeof productState.state_lag_cycles === "number"
+                ? ` (lag ${productState.state_lag_cycles})`
+                : ""}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-[#EAECEF]">
@@ -618,7 +703,21 @@ export function TaxIntelligenceSection({
       {simError && <p className="text-xs text-amber-600 dark:text-amber-300">{simError}</p>}
 
       {scenarioResult && (
-        <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-xs">
+        <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 text-xs space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-wide text-slate-500 dark:text-[#848E9C]">
+              {scenarioResult.scenario_name}
+            </span>
+            <span
+              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                scenarioResult.verification_status === "conditional_verified_base"
+                  ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              }`}
+            >
+              {scenarioResult.verification_status}
+            </span>
+          </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
               <span className="text-slate-500 dark:text-[#848E9C]">Baseline Forecast:</span>{" "}
@@ -638,8 +737,15 @@ export function TaxIntelligenceSection({
               </strong>
             </div>
           </div>
+          {scenarioResult.trace?.formula_steps && scenarioResult.trace.formula_steps.length > 0 && (
+            <div className="rounded-lg bg-white/50 p-2 font-mono text-[10px] text-slate-600 dark:bg-black/20 dark:text-slate-300 space-y-0.5">
+              {scenarioResult.trace.formula_steps.map((step, i) => (
+                <div key={i}>{step}</div>
+              ))}
+            </div>
+          )}
           {scenarioResult.missing_inputs.length > 0 && (
-            <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">
+            <p className="text-[11px] text-amber-700 dark:text-amber-300">
               Partial verification: {scenarioResult.missing_inputs.join(" ")}
             </p>
           )}

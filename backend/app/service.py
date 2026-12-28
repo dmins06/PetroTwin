@@ -91,9 +91,12 @@ def enforce_gasoline_e5_below_e10(
     *,
     min_gap_vnd: float = MIN_GASOLINE_E5_E10_GAP_VND,
 ) -> tuple[dict[str, float], bool]:
-    """Ensure E5 RON 92 < E10 RON 95 when BOTH gasoline products are present in a batch.
+    """Post-processing heuristic ensuring E5 RON 92 < E10 RON 95 when BOTH are in a batch.
 
-    Uses minimum-error symmetric midpoint projection so the distortion to model outputs
+    NOTE: This is an illustrative monotonicity heuristic, NOT a strict historical market invariant.
+    Official 2026 data in `data_price_petro.csv` includes cycles where E5 >= E10
+    (2026-03-25, 2026-05-07, 2026-10-22, 2026-10-29) and 2024-02-22 where E5 == RON95.
+    Uses minimum-error symmetric midpoint projection so distortion to model outputs
     is minimized while guaranteeing strict `E5 < E10`. Never alters diesel or other
     products and never creates a missing product when only one of the pair is present.
     """

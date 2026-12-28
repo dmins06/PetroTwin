@@ -5,6 +5,7 @@ import type {
   ForecastResponse,
   HealthResponse,
   LatestForecastsResponse,
+  ModelStateDiagnosticsResponse,
   MonitoringMetricsResponse,
   ProductsOverviewResponse,
   ReadyResponse,
@@ -224,4 +225,6 @@ export const petroTwinApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  getModelState: () =>
+    requestJson<ModelStateDiagnosticsResponse>("/api/v1/monitoring/model-state"),
 };
