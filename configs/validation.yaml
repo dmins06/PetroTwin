@@ -148,7 +148,6 @@ tuning_and_comparison:
   models:
     - naive_persistence_baseline
     - sarimax
-    - xgboost
   require_identical_folds: true
   require_identical_forecast_origins: true
   require_comparable_observation_set: true

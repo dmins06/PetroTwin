@@ -175,8 +175,8 @@ export function ForecastExplanationPanel({
           />
           {isAvailable
             ? locale === "en"
-              ? `TreeSHAP · ${explanation?.explainer_model ?? "XGBoost"}`
-              : `TreeSHAP · ${explanation?.explainer_model ?? "XGBoost"}`
+              ? `Attribution · ${explanation?.explainer_model ?? "SARIMAX"}`
+              : `Phân rã · ${explanation?.explainer_model ?? "SARIMAX"}`
             : locale === "en"
               ? "Attribution unavailable"
               : "Chưa có phân rã đặc trưng"}

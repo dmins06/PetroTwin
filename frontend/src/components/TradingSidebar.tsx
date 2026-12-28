@@ -247,12 +247,12 @@ export function TradingSidebar({
           {!collapsed && (
             <div className="flex items-center gap-2 overflow-hidden">
               <Image
-                src="/petrotwin-logo.jpg"
+                src="/brand/petrotwin-horizontal.svg"
                 alt="PetroTwin"
-                width={96}
-                height={40}
+                width={121}
+                height={32}
                 priority
-                className="h-8 w-auto object-contain invert transition dark:invert-0"
+                className="h-8 w-auto object-contain transition dark:invert"
               />
             </div>
           )}
@@ -305,11 +305,11 @@ export function TradingSidebar({
           <aside className="glass-panel relative z-10 flex h-full w-[250px] max-w-[82vw] flex-col rounded-r-3xl text-slate-800 shadow-2xl dark:text-[#EAECEF]">
             <div className="flex h-14 items-center justify-between border-b border-slate-200 px-3.5 dark:border-[#1E232D]">
               <Image
-                src="/petrotwin-logo.jpg"
+                src="/brand/petrotwin-horizontal.svg"
                 alt="PetroTwin"
-                width={96}
-                height={40}
-                className="h-8 w-auto object-contain invert dark:invert-0"
+                width={121}
+                height={32}
+                className="h-8 w-auto object-contain dark:invert"
               />
               <button
                 type="button"

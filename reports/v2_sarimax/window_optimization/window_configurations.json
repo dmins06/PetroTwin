@@ -1,0 +1,47 @@
+{
+  "dataset_id": "d15f0bcb467f88f56f75",
+  "strategies": {
+    "W0_expanding_refit": {
+      "type": "expanding",
+      "window_size": null,
+      "refit_every": 1,
+      "label": "Expanding Window Refit (every step)"
+    },
+    "W1_sliding_52": {
+      "type": "sliding",
+      "window_size": 52,
+      "refit_every": 1,
+      "label": "Sliding Window Refit (W=52 cycles)"
+    },
+    "W2_sliding_104": {
+      "type": "sliding",
+      "window_size": 104,
+      "refit_every": 1,
+      "label": "Sliding Window Refit (W=104 cycles)"
+    },
+    "W3_sliding_156": {
+      "type": "sliding",
+      "window_size": 156,
+      "refit_every": 1,
+      "label": "Sliding Window Refit (W=156 cycles)"
+    },
+    "W4_fixed_state_update": {
+      "type": "fixed_state_update",
+      "window_size": null,
+      "refit_every": 0,
+      "label": "Fixed Parameters + State Update"
+    },
+    "W5a_periodic_refit_4": {
+      "type": "periodic_refit",
+      "window_size": null,
+      "refit_every": 4,
+      "label": "Periodic Expanding Refit (every 4 cycles)"
+    },
+    "W5b_periodic_refit_8": {
+      "type": "periodic_refit",
+      "window_size": null,
+      "refit_every": 8,
+      "label": "Periodic Expanding Refit (every 8 cycles)"
+    }
+  }
+}

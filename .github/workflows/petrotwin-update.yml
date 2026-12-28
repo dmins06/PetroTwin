@@ -43,7 +43,7 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "repository_dispatch" ]; then
             python3 - <<'PY'
           import json, os, sys
-          allowed = {"brent", "fx", "domestic_fuel"}
+          allowed = {"brent", "wti", "fx", "domestic_fuel"}
           raw = os.environ.get("CHANGED_SOURCES", "[]")
           sources = json.loads(raw) if raw and raw != "null" else []
           if not isinstance(sources, list) or not sources:
@@ -108,9 +108,7 @@ jobs:
             "numpy==2.5.1" \
             "pandas==3.0.3" \
             "scikit-learn==1.9.0" \
-            "shap==0.54.1" \
             "statsmodels==0.15.0" \
-            "xgboost==3.4.1" \
             pyarrow
 
       - name: Validate database configuration
@@ -146,6 +144,15 @@ jobs:
             fi
           fi
           python -m petrotwin.collectors.runner ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+
+      - name: Validate Bronze Quality Gate and build Unified V2 Gold staging dataset
+        shell: bash
+        env:
+          PYTHONPATH: "src:."
+        run: |
+          set -euo pipefail
+          python -m petrotwin.unified.cli validate
+          python -m petrotwin.unified.cli build-dataset --staging-only
 
       - name: Run T40 forecast trigger and T41 reconciliation
         shell: bash

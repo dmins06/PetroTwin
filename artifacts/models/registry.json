@@ -1,6 +1,15 @@
 {
   "schema_version": "petrotwin-model-registry-v1",
   "active": {
+    "package_id": "petrotwin-v2-sarimax-candidate",
+    "package_version": "2.0.0",
+    "package_dir": "artifacts/models/petrotwin-v2",
+    "dataset_run_id": "d15f0bcb467f88f56f75",
+    "manifest_sha256": "e48d595e51ea5942b3faee3db12b6a1a7799d95deeb65433345dd3d9755ed65d",
+    "promoted_at_utc": "2026-12-27T18:38:54.579765+00:00",
+    "notes": "Promoted PetroTwin V2 SARIMAX-only (S8: Brent + WTI spread + USD/VND + Tax Policy Engine + preserved BOG). Previous V1 preserved for instant rollback."
+  },
+  "previous": {
     "package_id": "petrotwin-m4-v1",
     "package_version": "1.0.0",
     "package_dir": "artifacts/models/petrotwin-m4-v1",
@@ -9,7 +18,6 @@
     "promoted_at_utc": "2026-12-03T08:53:25.617349+00:00",
     "notes": "Auto-registered default verified T35 package."
   },
-  "previous": null,
   "history": [
     {
       "action": "promote",
@@ -22,6 +30,19 @@
         "manifest_sha256": "a616168dc4461888742523b0a5432e14cee28e2c0de4a7b628d2c7b1ecfc1f7b",
         "promoted_at_utc": "2026-12-03T08:53:25.617349+00:00",
         "notes": "Auto-registered default verified T35 package."
+      }
+    },
+    {
+      "action": "promote",
+      "timestamp_utc": "2026-12-27T18:38:54.579765+00:00",
+      "entry": {
+        "package_id": "petrotwin-v2-sarimax-candidate",
+        "package_version": "2.0.0",
+        "package_dir": "artifacts/models/petrotwin-v2",
+        "dataset_run_id": "d15f0bcb467f88f56f75",
+        "manifest_sha256": "e48d595e51ea5942b3faee3db12b6a1a7799d95deeb65433345dd3d9755ed65d",
+        "promoted_at_utc": "2026-12-27T18:38:54.579765+00:00",
+        "notes": "Promoted PetroTwin V2 SARIMAX-only (S8: Brent + WTI spread + USD/VND + Tax Policy Engine + preserved BOG). Previous V1 preserved for instant rollback."
       }
     }
   ]

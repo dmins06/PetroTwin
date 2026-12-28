@@ -76,41 +76,6 @@ def generate_sarimax_candidates(config):
         yield parameters
 
 
-def suggest_xgboost_parameters(trial, search_space):
-    parameters = {}
-
-    for name, specification in search_space.items():
-        parameter_type = specification["type"]
-
-        if parameter_type == "categorical":
-            parameters[name] = trial.suggest_categorical(
-                name,
-                specification["choices"],
-            )
-
-        elif parameter_type == "int":
-            parameters[name] = trial.suggest_int(
-                name,
-                specification["low"],
-                specification["high"],
-            )
-
-        elif parameter_type == "float":
-            parameters[name] = trial.suggest_float(
-                name,
-                specification["low"],
-                specification["high"],
-                log=specification.get("log", False),
-            )
-
-        else:
-            raise ValueError(
-                f"Unsupported parameter type: {parameter_type}"
-            )
-
-    return parameters
-
-
 def apply_metric_scope(predictions, scope):
     if scope == "excluding_fuel_oil":
         result = predictions.loc[
@@ -490,92 +455,7 @@ def run_tuning(
             result,
         )
 
-    # XGBoost Optuna TPE search.
-    xgboost_settings = config["xgboost"]
-
-    xgboost_base = load_config(
-        xgboost_settings["base_config"]
-    )
-
-    search_space = xgboost_settings["search_space"]
-
-    sampler = optuna.samplers.TPESampler(
-        seed=config["random_seed"],
-        n_startup_trials=5,
-    )
-
-    study = optuna.create_study(
-        direction="minimize",
-        sampler=sampler,
-    )
-
-    default_parameters = {
-        name: xgboost_base["model"][name]
-        for name in search_space
-    }
-
-    # Include the original T30 parameters as trial zero.
-    study.enqueue_trial(default_parameters)
-
-    def objective(trial):
-        parameters = suggest_xgboost_parameters(
-            trial,
-            search_space,
-        )
-
-        candidate_id = (
-            "xgboost_default"
-            if trial.number == 0
-            else f"xgboost_trial_{trial.number:03d}"
-        )
-
-        candidate_config = build_candidate_config(
-            xgboost_base,
-            parameters,
-            candidate_id,
-        )
-
-        result = run_candidate(
-            "xgboost",
-            candidate_config,
-            candidate_id,
-            parameters,
-        )
-
-        trial.set_user_attr(
-            "rmse",
-            result["rmse"],
-        )
-
-        trial.set_user_attr(
-            "fallback_rate",
-            result["fallback_rate"],
-        )
-
-        consider_best(
-            "xgboost",
-            candidate_id,
-            candidate_config,
-            result,
-        )
-
-        return result["mae"]
-
-    study.optimize(
-        objective,
-        n_trials=(
-            2 if smoke
-            else xgboost_settings["n_trials"]
-        ),
-        n_jobs=1,
-    )
-
-    study.trials_dataframe().to_csv(
-        output_dir / "optuna_trials.csv",
-        index=False,
-    )
-
-    # Freeze selected configurations before robustness checks.
+    # Freeze selected SARIMAX configuration before robustness checks (SARIMAX-only V2).
     summary = []
 
     for model_name, best in best_models.items():

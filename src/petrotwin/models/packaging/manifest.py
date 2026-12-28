@@ -214,7 +214,6 @@ def load_config(
 
     for key in (
         "primary",
-        "backup",
         "bog_probability",
         "bog_scenario",
     ):
@@ -227,6 +226,14 @@ def load_config(
             raise ValueError("Expected a Joblib artifact.")
 
         artifact_names.append(filename)
+
+    if "backup" in config["models"] and isinstance(config["models"]["backup"], dict):
+        backup_file = config["models"]["backup"].get("artifact")
+        if backup_file:
+            validate_filename(backup_file)
+            if not backup_file.endswith(".joblib"):
+                raise ValueError("Expected a Joblib artifact.")
+            artifact_names.append(backup_file)
 
     for section in (
         "manifest",
@@ -360,8 +367,15 @@ def collect_dependencies(config: dict) -> dict:
     }
 
 
+RETIRED_DEPENDENCIES = frozenset({"xgboost", "shap"})
+
+
 def verify_dependencies(expected: dict) -> None:
-    """Require matching Python and package versions."""
+    """Require matching Python and active package versions.
+
+    Retired dependencies from legacy T35 manifests (``xgboost``, ``shap``) are skipped
+    so SARIMAX-only runtimes never require legacy tree-boosting packages.
+    """
 
     if expected["python_version"] != (
         platform.python_version()
@@ -378,6 +392,8 @@ def verify_dependencies(expected: dict) -> None:
         )
 
     for name, required in expected["packages"].items():
+        if name.lower() in RETIRED_DEPENDENCIES:
+            continue
 
         installed = version(name)
 

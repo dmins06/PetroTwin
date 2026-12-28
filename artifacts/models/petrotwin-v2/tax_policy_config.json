@@ -1,0 +1,17 @@
+{
+  "anti_double_counting_enforced": true,
+  "engine_type": "rule_based_deterministic_non_ml",
+  "method_a_full_decomposition_feasible": false,
+  "mfn_never_substituted_for_weighted_average": true,
+  "missing_decomposition_components": [
+    "Platts Singapore MOPS refined product CIF prices (RON95/RON92/DO/KO)",
+    "Quarterly import vs domestic refinery share weights (Decree 95/2021 & 80/2023)",
+    "IMPORT_DUTY weighted_average_actual quarterly MOF notifications (unverified)",
+    "Time-varying standard business cost & transport/port premiums (Circular 104/2021)",
+    "Exact per-cycle BOG provision & disbursement ledger for all historical periods"
+  ],
+  "selected_hybrid_method": "method_b_incremental_policy_adjustment",
+  "tax_engine_version": "petrotwin-tax-engine-v2.0.0",
+  "tax_policy_history_csv": "data/processed/taxes/tax_policy_history.csv",
+  "tax_policy_history_sha256": "ca6109f3a6ad2515dc3057350d286e22ac3e360e7ad3783e011af4e6f608da05"
+}

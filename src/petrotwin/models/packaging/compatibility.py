@@ -118,11 +118,10 @@ T35_DEVELOPMENT_PROFILE = CompatibilityProfile(
 
 RETRAIN_V2_PROFILE = CompatibilityProfile(
     name="retrain-v2",
-    package_id_pattern=re.compile(r"petrotwin-(?:m4|candidate)-[a-z0-9][a-z0-9-]{1,62}"),
+    package_id_pattern=re.compile(r"petrotwin-(?:m4|candidate|v2)-[a-z0-9][a-z0-9-]{1,62}"),
     allowed_statuses=frozenset({"retrain_candidate"}),
     family_versions={
-        "xgboost": frozenset({"xgboost-t31-tuned-v1", "xgboost-v1"}),
-        "sarimax": frozenset({"sarimax-t31-tuned-v1", "sarimax-v1"}),
+        "sarimax": frozenset({"sarimax-t31-tuned-v1", "sarimax-v1", "sarimax-v2"}),
     },
     bog_scenario_versions=frozenset({"bog-scenario-median-v1"}),
     supported_major_versions=frozenset({2}),
@@ -155,9 +154,11 @@ def check_manifest_structure(manifest: object) -> None:
     for key in ("dataset", "training", "forecast", "artifacts", "models", "verification"):
         _require_mapping(manifest, key)
     models = manifest["models"]
-    for role in ("primary", "backup", "bog_probability", "bog_scenario"):
+    for role in ("primary", "bog_probability", "bog_scenario"):
         if not isinstance(models.get(role), dict):
             raise PackageCompatibilityError(f"Malformed manifest: models.{role} must be an object.")
+    if "backup" in models and models["backup"] is not None and not isinstance(models["backup"], dict):
+        raise PackageCompatibilityError("Malformed manifest: models.backup must be an object or null.")
 
 
 def resolve_profile(manifest: dict) -> CompatibilityProfile:

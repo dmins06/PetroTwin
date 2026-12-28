@@ -38,6 +38,11 @@ import type {
   StatusResponse,
 } from "@/lib/types";
 import { MarketTerminalView } from "./MarketTerminalView";
+import {
+  formatTaxPrimaryValue,
+  resolveEffectiveImportDuty,
+  TaxIntelligenceSection,
+} from "./TaxIntelligenceSection";
 import { MetricCard } from "./MetricCard";
 import {
   MLOpsMonitoringView,
@@ -106,8 +111,9 @@ export function PetroTwinWorkspace() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<string>(TARGET_PRODUCTS[1]);
-  const [modelRole, setModelRole] = useState<"primary" | "backup">("primary");
+  const modelRole = "primary" as const;
   const [brentOverride, setBrentOverride] = useState<string>("");
+  const [wtiOverride, setWtiOverride] = useState<string>("");
   const [fxOverride, setFxOverride] = useState<string>("");
   const [isSimulatedResult, setIsSimulatedResult] = useState<boolean>(false);
   const [persistToLog, setPersistToLog] = useState<boolean>(false);
@@ -165,6 +171,57 @@ export function PetroTwinWorkspace() {
   const [statusData, setStatusData] = useState<StatusResponse | null>(null);
   const [productsData, setProductsData] = useState<ProductsOverviewResponse | null>(null);
   const [forecastBatch, setForecastBatch] = useState<ForecastResponse | null>(null);
+  const [spotlightCrude, setSpotlightCrude] = useState<{
+    wti_spot: number | null;
+    wti_date: string | null;
+    brent_wti_spread: number | null;
+  } | null>(null);
+  const [spotlightTax, setSpotlightTax] = useState<{
+    vat: string;
+    ept: string;
+    sct: string;
+    imp: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    petroTwinApi
+      .getCrudeOilMarket(14)
+      .then((res) => {
+        if (active) {
+          setSpotlightCrude({
+            wti_spot: res.latest.wti_spot,
+            wti_date: res.latest.wti_date,
+            brent_wti_spread: res.latest.brent_wti_spread,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    petroTwinApi
+      .getTaxPolicy(selectedProduct, todayIso)
+      .then((res) => {
+        if (!active) return;
+        const s = res.snapshot;
+        setSpotlightTax({
+          vat: formatTaxPrimaryValue(s.vat, locale),
+          ept: formatTaxPrimaryValue(s.ept, locale),
+          sct: formatTaxPrimaryValue(s.sct, locale),
+          imp: formatTaxPrimaryValue(resolveEffectiveImportDuty(s), locale),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedProduct, locale]);
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
   const [historyData, setHistoryData] = useState<ForecastHistoryResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MonitoringMetricsResponse | null>(null);
@@ -259,12 +316,18 @@ export function PetroTwinWorkspace() {
         trigger_source: "nextjs_terminal_manual",
       };
       const brentNum = parsedBrentOverride;
+      const wtiNum = wtiOverride.trim() ? Number(wtiOverride.trim()) : null;
+      const validWti = wtiNum !== null && Number.isFinite(wtiNum) && wtiNum > 0 ? wtiNum : null;
       const fxNum = parsedFxOverride;
-      const usedOverride = brentNum !== null || fxNum !== null;
+      const usedOverride = brentNum !== null || validWti !== null || fxNum !== null;
       if (brentNum !== null) {
         payload.brent_usd_per_barrel = brentNum;
         payload.brent_observation_date =
           productsData?.latest_market.brent_observation_date ?? undefined;
+      }
+      if (validWti !== null) {
+        payload.wti_usd_per_barrel = validWti;
+        payload.wti_observation_date = spotlightCrude?.wti_date ?? undefined;
       }
       if (fxNum !== null) {
         payload.usd_vnd_rate = fxNum;
@@ -293,7 +356,9 @@ export function PetroTwinWorkspace() {
     modelRole,
     persistToLog,
     parsedBrentOverride,
+    wtiOverride,
     parsedFxOverride,
+    spotlightCrude,
     productsData,
     selectedProduct,
     loadProductHistory,
@@ -301,6 +366,7 @@ export function PetroTwinWorkspace() {
 
   const resetSimulation = useCallback(async () => {
     setBrentOverride("");
+    setWtiOverride("");
     setFxOverride("");
     if (!isSimulatedResultRef.current) return;
     setIsSimulatedResult(false);
@@ -525,12 +591,12 @@ export function PetroTwinWorkspace() {
               </button>
               <div className="overflow-hidden rounded-md bg-white px-1 py-0.5 dark:bg-black lg:hidden">
                 <Image
-                  src="/petrotwin-logo.jpg"
+                  src="/brand/petrotwin-symbol.svg"
                   alt="PetroTwin"
-                  width={76}
+                  width={32}
                   height={32}
                   priority
-                  className="h-7 w-auto object-contain invert dark:invert-0"
+                  className="h-7 w-auto object-contain dark:invert"
                 />
               </div>
               <div>
@@ -568,9 +634,7 @@ export function PetroTwinWorkspace() {
                   <span className="hidden text-slate-300 dark:text-[#2B3139] lg:inline">·</span>
                   <span className="hidden font-mono text-[11px] text-slate-500 dark:text-[#848E9C] lg:inline">
                     {activeForecast?.scenario_no_bog.model_version ??
-                      (modelRole === "primary"
-                        ? (health?.primary_model_version ?? "SARIMAX")
-                        : (health?.backup_model_version ?? "XGBoost"))}
+                      (health?.primary_model_version ?? "SARIMAX")}
                   </span>
                   {lastUpdated && (
                     <>
@@ -599,23 +663,11 @@ export function PetroTwinWorkspace() {
                 className="!w-56 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
               />
 
-              {/* Liquid Glass Model Selector Dropdown (morphing WebGL2 glass popup) */}
-              <GlassSelect
-                label={<span className="sr-only">{t.selectModelAria}</span>}
-                value={modelRole}
-                onValueChange={(v) => {
-                  if (v === "primary" || v === "backup") {
-                    isSimulatedResultRef.current = false;
-                    setIsSimulatedResult(false);
-                    setModelRole(v);
-                  }
-                }}
-                options={[
-                  { value: "primary", label: t.modelPrimary },
-                  { value: "backup", label: t.modelBackup },
-                ]}
-                className="!w-52 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
-              />
+              {/* SARIMAX-only active forecasting engine indicator (PetroTwin V2) */}
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/60 px-3 font-mono text-xs font-medium text-slate-700 backdrop-blur-md dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-[#EAECEF]">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                {t.modelPrimary}
+              </span>
 
               {/* Liquid Glass Language Switcher (VI | EN) — overflow-visible per skill rule */}
               <div className="overflow-visible">
@@ -858,6 +910,42 @@ export function PetroTwinWorkspace() {
                           </div>
 
                           <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                            <dt className="text-slate-600 dark:text-slate-300">WTI Crude (Spot)</dt>
+                            <dd className="text-right">
+                              <div className="font-mono text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                {spotlightCrude?.wti_spot !== null && spotlightCrude?.wti_spot !== undefined
+                                  ? `${spotlightCrude.wti_spot.toFixed(2)} USD/bbl`
+                                  : t.noData}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                {spotlightCrude?.wti_date ?? "—"}
+                                {spotlightCrude?.brent_wti_spread !== null &&
+                                spotlightCrude?.brent_wti_spread !== undefined
+                                  ? ` · Spread ${spotlightCrude.brent_wti_spread >= 0 ? "+" : ""}${spotlightCrude.brent_wti_spread.toFixed(2)}`
+                                  : ""}
+                              </div>
+                            </dd>
+                          </div>
+
+                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                            <dt className="text-slate-600 dark:text-slate-300">
+                              {locale === "en" ? "Taxes (4 types)" : "Thuế hiện hành (4 loại)"}
+                            </dt>
+                            <dd className="text-right">
+                              <div className="font-mono text-[11px] font-semibold text-slate-900 dark:text-white">
+                                {spotlightTax
+                                  ? `VAT ${spotlightTax.vat} · EPT ${spotlightTax.ept}`
+                                  : t.noData}
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                {spotlightTax
+                                  ? `SCT ${spotlightTax.sct} · NK ${spotlightTax.imp}`
+                                  : "—"}
+                              </div>
+                            </dd>
+                          </div>
+
+                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
                             <dt className="text-slate-600 dark:text-slate-300">USD / VND</dt>
                             <dd className="text-right">
                               <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
@@ -956,9 +1044,7 @@ export function PetroTwinWorkspace() {
                           <div className="flex items-center justify-between">
                             <dt className="text-slate-500 dark:text-[#848E9C]">{t.modelLabel}</dt>
                             <dd className="font-mono font-medium text-slate-900 dark:text-[#EAECEF]">
-                              {modelRole === "primary"
-                                ? (health?.primary_model_version ?? "SARIMAX")
-                                : (health?.backup_model_version ?? "XGBoost")}
+                              {health?.primary_model_version ?? "SARIMAX"}
                             </dd>
                           </div>
                           <div className="flex items-center justify-between">
@@ -1241,28 +1327,46 @@ export function PetroTwinWorkspace() {
                       </div>
                     </details>
                   </div>
+                  <TaxIntelligenceSection
+                    mode="overview"
+                    productId={selectedProduct}
+                    locale={locale}
+                  />
                 </section>
               )}
 
               {/* 02 · MARKET TRADING TERMINAL */}
               {section === "market" && (
-                <MarketTerminalView
-                  selectedProduct={selectedProduct}
-                  onSelectProduct={setSelectedProduct}
-                  productsData={productsData}
-                  official={historyData?.official_actuals ?? []}
-                  forecasts={historyData?.continuous_forecasts ?? []}
-                  activeForecast={activeForecast}
-                  forecastBatch={forecastBatch}
-                  unitCode={selectedUnit}
-                  locale={locale}
-                  theme={theme}
-                />
+                <div className="space-y-4">
+                  <MarketTerminalView
+                    selectedProduct={selectedProduct}
+                    onSelectProduct={setSelectedProduct}
+                    productsData={productsData}
+                    official={historyData?.official_actuals ?? []}
+                    forecasts={historyData?.continuous_forecasts ?? []}
+                    activeForecast={activeForecast}
+                    forecastBatch={forecastBatch}
+                    unitCode={selectedUnit}
+                    locale={locale}
+                    theme={theme}
+                  />
+                  <TaxIntelligenceSection
+                    mode="market"
+                    productId={selectedProduct}
+                    locale={locale}
+                  />
+                </div>
               )}
 
               {/* 03 · PRICE FORECAST (Unified Liquid Glass Panel & WebGL2 Controls) */}
               {section === "forecast" && (
                 <section className="space-y-4">
+                  <TaxIntelligenceSection
+                    mode="forecast"
+                    productId={selectedProduct}
+                    locale={locale}
+                    baselineForecastPrice={activeForecast?.scenario_no_bog.predicted_price ?? null}
+                  />
                   {/* Execution Parameters (Optional Brent/FX Overrides + persist_to_log) */}
                   <div className="glass-panel rounded-2xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1274,8 +1378,8 @@ export function PetroTwinWorkspace() {
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                           {locale === "en"
-                            ? "Optionally override Brent Crude or USD/VND before triggering a live forecast."
-                            : "Tùy chọn nhập giá Brent hoặc tỷ giá USD/VND giả lập trước khi chạy dự báo trực tiếp."}
+                            ? "Optionally override Brent Crude, WTI Crude, or USD/VND before triggering a live forecast."
+                            : "Tùy chọn nhập giá dầu Brent, WTI hoặc tỷ giá USD/VND giả lập trước khi chạy dự báo trực tiếp."}
                         </p>
                       </div>
                       <span className="rounded-full border border-slate-200/80 bg-white/60 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300">
@@ -1283,7 +1387,7 @@ export function PetroTwinWorkspace() {
                       </span>
                     </div>
 
-                    <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5">
                       <div>
                         <label
                           htmlFor="brent-override"
@@ -1309,6 +1413,34 @@ export function PetroTwinWorkspace() {
                           value={brentOverride}
                           onValueChange={(val) => setBrentOverride(val)}
                           clearLabel={locale === "en" ? "Clear Brent" : "Xóa giá Brent"}
+                          className="w-full"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="wti-override"
+                          className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-zinc-300"
+                        >
+                          {locale === "en"
+                            ? "WTI Override (USD/bbl, optional)"
+                            : "Giá dầu WTI giả lập (USD/thùng)"}
+                        </label>
+                        <GlassInput
+                          id="wti-override"
+                          size="sm"
+                          type="number"
+                          step="0.1"
+                          placeholder={
+                            spotlightCrude?.wti_spot !== undefined && spotlightCrude?.wti_spot !== null
+                              ? String(spotlightCrude.wti_spot)
+                              : locale === "en"
+                                ? "Auto (latest WTI)"
+                                : "Mặc định (WTI mới nhất)"
+                          }
+                          value={wtiOverride}
+                          onValueChange={(val) => setWtiOverride(val)}
+                          clearLabel={locale === "en" ? "Clear WTI" : "Xóa giá WTI"}
                           className="w-full"
                         />
                       </div>
@@ -1354,7 +1486,7 @@ export function PetroTwinWorkspace() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {(brentOverride || fxOverride || isSimulatedResult) && (
+                        {(brentOverride || wtiOverride || fxOverride || isSimulatedResult) && (
                           <GlassButton
                             size="sm"
                             aria-label={t.resetInputs}

@@ -386,8 +386,8 @@ def summarize_market_scenarios(
 
 def compare_model_sensitivity(
     predictions,
-    primary_model="xgboost_tuned",
-    backup_model="sarimax_tuned",
+    primary_model="sarimax_tuned",
+    backup_model="sarimax_default",
 ):
     """Compare model responses on identical scenario keys."""
 

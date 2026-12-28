@@ -60,11 +60,9 @@ selection:
     - naive_persistence
     - seasonal_naive
     - sarimax_default
-    - xgboost_default
     - sarimax_tuned
-    - xgboost_tuned
 
-  backup_policy: best_alternative_model_family
+  backup_policy: none_sarimax_only
 
   require_baseline_improvement: true
 

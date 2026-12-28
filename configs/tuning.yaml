@@ -44,54 +44,6 @@ sarimax:
     maxiter: 200
     min_train_samples: 30
 
-xgboost:
-  base_config: configs/xgboost.yaml
-  search_method: optuna_tpe
-  n_trials: 15
-  n_jobs: 1
-
-  search_space:
-    n_estimators:
-      type: categorical
-      choices: [100, 200, 300, 500]
-
-    max_depth:
-      type: int
-      low: 2
-      high: 6
-
-    learning_rate:
-      type: float
-      low: 0.01
-      high: 0.15
-      log: true
-
-    min_child_weight:
-      type: int
-      low: 1
-      high: 10
-
-    subsample:
-      type: float
-      low: 0.6
-      high: 1.0
-
-    colsample_bytree:
-      type: float
-      low: 0.6
-      high: 1.0
-
-    reg_alpha:
-      type: float
-      low: 0.0
-      high: 2.0
-
-    reg_lambda:
-      type: float
-      low: 0.1
-      high: 10.0
-      log: true
-
 selection:
   include_default_configuration: true
   include_fallback_predictions: true

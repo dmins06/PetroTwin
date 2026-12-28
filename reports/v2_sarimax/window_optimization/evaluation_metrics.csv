@@ -1,0 +1,8 @@
+split,strategy_id,n,mae,rmse,mape,smape,directional_accuracy,pi95_coverage,pi95_mean_width,mbe,total_refits,total_runtime_s
+validation_common_4_products,W0_expanding_refit,112,274.25,373.91,1.4321,1.4267,68.75,99.11,2109.58,41.73,112,48.5275
+validation_common_4_products,W1_sliding_52,112,306.6,412.51,1.5993,1.5905,57.14,91.96,1250.91,40.04,112,34.7055
+validation_common_4_products,W2_sliding_104,112,312.69,404.39,1.6299,1.623,58.93,91.07,1303.78,42.35,112,44.6227
+validation_common_4_products,W3_sliding_156,112,311.31,405.38,1.6221,1.616,62.5,95.54,2011.77,42.38,112,51.9624
+validation_common_4_products,W4_fixed_state_update,112,273.09,373.44,1.4259,1.4204,68.75,99.11,2142.33,42.33,4,5.1834
+validation_common_4_products,W5a_periodic_refit_4,112,273.83,374.57,1.43,1.4244,68.75,99.11,2112.95,42.44,28,15.2236
+validation_common_4_products,W5b_periodic_refit_8,112,273.39,373.42,1.4277,1.4222,68.75,99.11,2116.47,42.52,16,10.7543

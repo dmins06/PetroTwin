@@ -1,0 +1,63 @@
+{
+  "availability_policy": {
+    "brent_eia_fred": "available_at = (observation_date + 1 day) 21:00:00Z",
+    "tax_policies": "available_at = published_date <= forecast_cutoff",
+    "usd_vnd_sbv": "available_at = observation_date 02:30:00Z (09:30 ICT)",
+    "wti_eia_fred": "available_at = (observation_date + 1 day) 21:00:00Z"
+  },
+  "forecast_horizon": 1,
+  "models": {
+    "bog_probability": {
+      "algorithm": "logistic_regression",
+      "preserved_from": "petrotwin-m4-v1"
+    },
+    "bog_scenario": {
+      "algorithm": "historical_positive_median",
+      "preserved_from": "petrotwin-m4-v1"
+    },
+    "primary": {
+      "model_family": "sarimax",
+      "model_version": "sarimax-v2",
+      "per_product_exog": {
+        "diesel_0001s_v": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "diesel_005s_ii": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "gasoline_e5_ron92_ii": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "gasoline_ron95_iii": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "kerosene_ko": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ]
+      }
+    }
+  },
+  "package_id": "petrotwin-v2-sarimax-candidate",
+  "schema_version": "petrotwin-feature-schema-v2",
+  "timezone": "Asia/Ho_Chi_Minh"
+}
