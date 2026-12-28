@@ -16,12 +16,13 @@
     "min_samples": 5,
     "window": 40
   },
-  "crack_spread_active": false,
+  "crack_spread_active": true,
   "features": [
     "intercept",
     "brent_cycle_pct",
     "brent_momentum_pct",
-    "fx_cycle_pct"
+    "fx_cycle_pct",
+    "crack_spread_delta_usd_bbl"
   ],
   "package_id": "petrotwin-unified-v3.2",
   "schema_version": "petrotwin-unified-feature-schema-v1",

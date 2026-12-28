@@ -2,20 +2,20 @@
   "approved_for_production_promotion": false,
   "artifacts": {
     "evaluation_report.json": {
-      "sha256": "1410d53508f81fc46edc9b4400f84bc1d606386d2babbab221044470a35c69d5",
-      "size_bytes": 10900
+      "sha256": "bc60c6ee347638625c676421ca2141fe12efe2d6b78e3c11f9416f974862fdd8",
+      "size_bytes": 10861
     },
     "feature_schema.json": {
-      "sha256": "08fa2da575d33ad3282919118e20f381988e49b5f6b993fc5b9840ab180e29bc",
-      "size_bytes": 672
+      "sha256": "e8bc3796fe2f883e31973edd5228e4ca5872627a3ea00b454e529ab68d8c50cc",
+      "size_bytes": 705
     },
     "metadata.json": {
-      "sha256": "a0869ae8a026c5f36e2d232393ba9e21f2d25cd8155efd26210542748220275d",
-      "size_bytes": 658
+      "sha256": "b50a2645dab15b513b90de228cff13ea729b5e34d200602c67b380135e6383a5",
+      "size_bytes": 657
     },
     "model_weights.json": {
-      "sha256": "22d2055f910b3ced8f0f603c490fb23aefb9e88d9af3d049b87af371006fb14f",
-      "size_bytes": 9235
+      "sha256": "193b779b7c9c08c7bae2e1dc8497d18a6780e3f769ff0d360140f9a08a975d15",
+      "size_bytes": 9507
     }
   },
   "compatibility": {
@@ -23,8 +23,8 @@
     "loader_contract": "petrotwin-unified-json-v1",
     "requires_external_packages": false
   },
-  "crack_spread_active": false,
-  "created_at_utc": "2026-12-28T19:40:24Z",
+  "crack_spread_active": true,
+  "created_at_utc": "2026-12-28T19:44:53Z",
   "forecast": {
     "horizon": 1,
     "timezone": "Asia/Ho_Chi_Minh"

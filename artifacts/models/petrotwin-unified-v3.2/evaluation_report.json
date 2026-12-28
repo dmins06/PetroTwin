@@ -2,19 +2,19 @@
   "by_product": {
     "diesel_0001s_v": {
       "conformal_coverage": {
-        "pi80_coverage_pct": 80.39,
+        "pi80_coverage_pct": 82.35,
         "pi80_n": 51,
-        "pi90_coverage_pct": 90.2,
+        "pi90_coverage_pct": 84.31,
         "pi90_n": 51
       },
       "fixed_5050": {
-        "directional_accuracy": 78.57,
-        "lag0_corr": 0.5806,
-        "lag1_corr": 0.3606,
-        "mae": 1298.84,
-        "mape": 4.24,
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.6213,
+        "lag1_corr": 0.2536,
+        "mae": 1245.45,
+        "mape": 4.03,
         "n": 56,
-        "rmse": 2046.28,
+        "rmse": 1991.37,
         "turning_point_accuracy": 68.42
       },
       "naive": {
@@ -38,41 +38,41 @@
         "turning_point_accuracy": 47.37
       },
       "unified_v2_v31": {
-        "directional_accuracy": 76.79,
-        "lag0_corr": 0.5902,
-        "lag1_corr": 0.374,
-        "mae": 1318.46,
-        "mape": 4.35,
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.6437,
+        "lag1_corr": 0.2665,
+        "mae": 1237.39,
+        "mape": 4.04,
         "n": 56,
-        "rmse": 2039.98,
+        "rmse": 1922.1,
         "turning_point_accuracy": 68.42
       },
       "v3_direct_adaptive": {
-        "directional_accuracy": 75.0,
-        "lag0_corr": 0.6005,
-        "lag1_corr": 0.3301,
-        "mae": 1351.14,
-        "mape": 4.51,
+        "directional_accuracy": 76.79,
+        "lag0_corr": 0.648,
+        "lag1_corr": 0.1855,
+        "mae": 1294.47,
+        "mape": 4.3,
         "n": 56,
-        "rmse": 2095.03,
-        "turning_point_accuracy": 68.42
+        "rmse": 1935.57,
+        "turning_point_accuracy": 73.68
       }
     },
     "diesel_005s_ii": {
       "conformal_coverage": {
-        "pi80_coverage_pct": 80.39,
+        "pi80_coverage_pct": 84.31,
         "pi80_n": 51,
-        "pi90_coverage_pct": 90.2,
+        "pi90_coverage_pct": 88.24,
         "pi90_n": 51
       },
       "fixed_5050": {
-        "directional_accuracy": 75.0,
-        "lag0_corr": 0.5834,
-        "lag1_corr": 0.4593,
-        "mae": 1324.8,
-        "mape": 4.46,
+        "directional_accuracy": 73.21,
+        "lag0_corr": 0.6367,
+        "lag1_corr": 0.3667,
+        "mae": 1238.04,
+        "mape": 4.13,
         "n": 56,
-        "rmse": 2084.89,
+        "rmse": 2001.73,
         "turning_point_accuracy": 63.16
       },
       "naive": {
@@ -96,42 +96,42 @@
         "turning_point_accuracy": 42.11
       },
       "unified_v2_v31": {
-        "directional_accuracy": 75.0,
-        "lag0_corr": 0.5845,
-        "lag1_corr": 0.447,
-        "mae": 1358.93,
-        "mape": 4.64,
+        "directional_accuracy": 73.21,
+        "lag0_corr": 0.648,
+        "lag1_corr": 0.3474,
+        "mae": 1249.22,
+        "mape": 4.22,
         "n": 56,
-        "rmse": 2104.8,
+        "rmse": 1956.08,
         "turning_point_accuracy": 63.16
       },
       "v3_direct_adaptive": {
         "directional_accuracy": 75.0,
-        "lag0_corr": 0.5969,
-        "lag1_corr": 0.352,
-        "mae": 1373.72,
-        "mape": 4.74,
+        "lag0_corr": 0.6511,
+        "lag1_corr": 0.2018,
+        "mae": 1304.54,
+        "mape": 4.51,
         "n": 56,
-        "rmse": 2154.36,
-        "turning_point_accuracy": 68.42
+        "rmse": 1973.27,
+        "turning_point_accuracy": 73.68
       }
     },
     "gasoline_e10_ron95_iii": {
       "conformal_coverage": {
-        "pi80_coverage_pct": 74.07,
+        "pi80_coverage_pct": 75.93,
         "pi80_n": 54,
         "pi90_coverage_pct": 81.48,
         "pi90_n": 54
       },
       "fixed_5050": {
-        "directional_accuracy": 69.49,
-        "lag0_corr": 0.5835,
-        "lag1_corr": 0.0772,
-        "mae": 934.61,
-        "mape": 4.02,
+        "directional_accuracy": 72.88,
+        "lag0_corr": 0.5486,
+        "lag1_corr": 0.0037,
+        "mae": 924.13,
+        "mape": 3.94,
         "n": 59,
-        "rmse": 1299.63,
-        "turning_point_accuracy": 64.52
+        "rmse": 1336.91,
+        "turning_point_accuracy": 67.74
       },
       "naive": {
         "directional_accuracy": 0.0,
@@ -144,52 +144,52 @@
         "turning_point_accuracy": 0.0
       },
       "sarimax_v2": {
-        "directional_accuracy": 69.49,
-        "lag0_corr": 0.5835,
-        "lag1_corr": 0.0772,
-        "mae": 934.61,
-        "mape": 4.02,
+        "directional_accuracy": 72.88,
+        "lag0_corr": 0.5486,
+        "lag1_corr": 0.0037,
+        "mae": 924.13,
+        "mape": 3.94,
         "n": 59,
-        "rmse": 1299.63,
-        "turning_point_accuracy": 64.52
+        "rmse": 1336.91,
+        "turning_point_accuracy": 67.74
       },
       "unified_v2_v31": {
-        "directional_accuracy": 69.49,
-        "lag0_corr": 0.5835,
-        "lag1_corr": 0.0772,
-        "mae": 934.61,
-        "mape": 4.02,
+        "directional_accuracy": 72.88,
+        "lag0_corr": 0.5486,
+        "lag1_corr": 0.0037,
+        "mae": 924.13,
+        "mape": 3.94,
         "n": 59,
-        "rmse": 1299.63,
-        "turning_point_accuracy": 64.52
+        "rmse": 1336.91,
+        "turning_point_accuracy": 67.74
       },
       "v3_direct_adaptive": {
-        "directional_accuracy": 69.49,
-        "lag0_corr": 0.5835,
-        "lag1_corr": 0.0772,
-        "mae": 934.61,
-        "mape": 4.02,
+        "directional_accuracy": 72.88,
+        "lag0_corr": 0.5486,
+        "lag1_corr": 0.0037,
+        "mae": 924.13,
+        "mape": 3.94,
         "n": 59,
-        "rmse": 1299.63,
-        "turning_point_accuracy": 64.52
+        "rmse": 1336.91,
+        "turning_point_accuracy": 67.74
       }
     },
     "gasoline_e5_ron92_ii": {
       "conformal_coverage": {
         "pi80_coverage_pct": 80.39,
         "pi80_n": 51,
-        "pi90_coverage_pct": 84.31,
+        "pi90_coverage_pct": 86.27,
         "pi90_n": 51
       },
       "fixed_5050": {
         "directional_accuracy": 80.36,
-        "lag0_corr": 0.6079,
-        "lag1_corr": 0.2164,
-        "mae": 848.18,
-        "mape": 3.72,
+        "lag0_corr": 0.5981,
+        "lag1_corr": 0.1461,
+        "mae": 827.28,
+        "mape": 3.61,
         "n": 56,
-        "rmse": 1188.57,
-        "turning_point_accuracy": 84.0
+        "rmse": 1200.6,
+        "turning_point_accuracy": 80.0
       },
       "naive": {
         "directional_accuracy": 0.0,
@@ -213,23 +213,23 @@
       },
       "unified_v2_v31": {
         "directional_accuracy": 78.57,
-        "lag0_corr": 0.6163,
-        "lag1_corr": 0.2247,
-        "mae": 838.29,
-        "mape": 3.7,
+        "lag0_corr": 0.5988,
+        "lag1_corr": 0.1371,
+        "mae": 818.76,
+        "mape": 3.58,
         "n": 56,
-        "rmse": 1178.14,
-        "turning_point_accuracy": 84.0
+        "rmse": 1197.94,
+        "turning_point_accuracy": 80.0
       },
       "v3_direct_adaptive": {
-        "directional_accuracy": 75.0,
-        "lag0_corr": 0.6205,
-        "lag1_corr": 0.1595,
-        "mae": 833.83,
-        "mape": 3.7,
+        "directional_accuracy": 80.36,
+        "lag0_corr": 0.5961,
+        "lag1_corr": 0.0388,
+        "mae": 816.94,
+        "mape": 3.59,
         "n": 56,
-        "rmse": 1181.45,
-        "turning_point_accuracy": 80.0
+        "rmse": 1209.05,
+        "turning_point_accuracy": 84.0
       }
     },
     "gasoline_ron95_iii": {
@@ -240,14 +240,14 @@
         "pi90_n": 21
       },
       "fixed_5050": {
-        "directional_accuracy": 76.92,
-        "lag0_corr": 0.6241,
-        "lag1_corr": 0.0726,
-        "mae": 1189.62,
-        "mape": 4.63,
+        "directional_accuracy": 84.62,
+        "lag0_corr": 0.5856,
+        "lag1_corr": -0.0508,
+        "mae": 1170.59,
+        "mape": 4.53,
         "n": 26,
-        "rmse": 1541.3,
-        "turning_point_accuracy": 71.43
+        "rmse": 1598.48,
+        "turning_point_accuracy": 78.57
       },
       "naive": {
         "directional_accuracy": 0.0,
@@ -270,41 +270,41 @@
         "turning_point_accuracy": 71.43
       },
       "unified_v2_v31": {
-        "directional_accuracy": 76.92,
-        "lag0_corr": 0.6404,
-        "lag1_corr": 0.085,
-        "mae": 1178.93,
-        "mape": 4.62,
+        "directional_accuracy": 84.62,
+        "lag0_corr": 0.5951,
+        "lag1_corr": -0.0709,
+        "mae": 1167.02,
+        "mape": 4.54,
         "n": 26,
-        "rmse": 1500.42,
-        "turning_point_accuracy": 71.43
+        "rmse": 1572.68,
+        "turning_point_accuracy": 78.57
       },
       "v3_direct_adaptive": {
-        "directional_accuracy": 73.08,
-        "lag0_corr": 0.6436,
-        "lag1_corr": 0.0013,
-        "mae": 1193.06,
-        "mape": 4.74,
+        "directional_accuracy": 80.77,
+        "lag0_corr": 0.5843,
+        "lag1_corr": -0.186,
+        "mae": 1203.63,
+        "mape": 4.72,
         "n": 26,
-        "rmse": 1518.24,
-        "turning_point_accuracy": 78.57
+        "rmse": 1601.85,
+        "turning_point_accuracy": 85.71
       }
     },
     "kerosene_ko": {
       "conformal_coverage": {
-        "pi80_coverage_pct": 20.0,
+        "pi80_coverage_pct": 40.0,
         "pi80_n": 5,
         "pi90_coverage_pct": 60.0,
         "pi90_n": 5
       },
       "fixed_5050": {
         "directional_accuracy": 90.0,
-        "lag0_corr": 0.7854,
-        "lag1_corr": 0.9917,
-        "mae": 1154.85,
-        "mape": 4.27,
+        "lag0_corr": 0.804,
+        "lag1_corr": 0.9882,
+        "mae": 1155.85,
+        "mape": 4.26,
         "n": 10,
-        "rmse": 2374.23,
+        "rmse": 2349.77,
         "turning_point_accuracy": 100.0
       },
       "naive": {
@@ -329,28 +329,28 @@
       },
       "unified_v2_v31": {
         "directional_accuracy": 90.0,
-        "lag0_corr": 0.7547,
-        "lag1_corr": 0.9914,
-        "mae": 1009.1,
+        "lag0_corr": 0.7754,
+        "lag1_corr": 0.9911,
+        "mae": 1016.79,
         "mape": 3.88,
         "n": 10,
-        "rmse": 2244.09,
+        "rmse": 2195.45,
         "turning_point_accuracy": 100.0
       },
       "v3_direct_adaptive": {
-        "directional_accuracy": 70.0,
-        "lag0_corr": 0.7135,
-        "lag1_corr": 0.9846,
-        "mae": 972.75,
-        "mape": 3.89,
+        "directional_accuracy": 80.0,
+        "lag0_corr": 0.7345,
+        "lag1_corr": 0.9813,
+        "mae": 1014.59,
+        "mape": 4.09,
         "n": 10,
-        "rmse": 2328.17,
+        "rmse": 2228.88,
         "turning_point_accuracy": 100.0
       }
     }
   },
-  "crack_spread_active": false,
-  "generated_at_utc": "2026-12-28T19:40:24Z",
+  "crack_spread_active": true,
+  "generated_at_utc": "2026-12-28T19:44:52Z",
   "leakage_safe": true,
   "model_name": "PetroTwin Unified Adaptive (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI)",
   "notes": [
@@ -358,23 +358,23 @@
     "Dynamic weighting rule (zero 2026 tuning): w_v3=0.50 (<5% |ΔBrent|), 0.65 (5-10%), 0.80 (>=10%).",
     "E10 RON95-III uses 50/50 spread-pooling with E5 RON92-II ex-ante Δŷ + past 12-cycle spread drift.",
     "Conformal PI80/PI90 intervals use empirical quantiles of strictly past residuals (last 40 cycles, min n=5).",
-    "Refined-product crack spreads (RB=F/HO=F): NOT FOUND locally (run collectors/refined_products.py)."
+    "Refined-product crack spreads (RB=F/HO=F): ACTIVE."
   ],
   "overall": {
     "conformal_coverage": {
-      "pi80_coverage_pct": 75.98,
+      "pi80_coverage_pct": 78.21,
       "pi80_n": 179,
-      "pi90_coverage_pct": 84.36,
+      "pi90_coverage_pct": 82.68,
       "pi90_n": 179
     },
     "fixed_5050": {
-      "directional_accuracy": 78.43,
-      "lag0_corr": 0.6102,
-      "lag1_corr": 0.3931,
-      "mae": 1161.27,
-      "mape": 4.21,
+      "directional_accuracy": 77.94,
+      "lag0_corr": 0.6412,
+      "lag1_corr": 0.3029,
+      "mae": 1114.69,
+      "mape": 4.02,
       "n": 204,
-      "rmse": 1819.22,
+      "rmse": 1783.4,
       "turning_point_accuracy": 74.07
     },
     "naive": {
@@ -399,23 +399,23 @@
     },
     "unified_v2_v31": {
       "directional_accuracy": 77.45,
-      "lag0_corr": 0.6143,
-      "lag1_corr": 0.4005,
-      "mae": 1164.81,
-      "mape": 4.26,
+      "lag0_corr": 0.6537,
+      "lag1_corr": 0.3049,
+      "mae": 1105.94,
+      "mape": 4.02,
       "n": 204,
-      "rmse": 1809.23,
+      "rmse": 1734.92,
       "turning_point_accuracy": 74.07
     },
     "v3_direct_adaptive": {
-      "directional_accuracy": 74.51,
-      "lag0_corr": 0.6184,
-      "lag1_corr": 0.334,
-      "mae": 1176.63,
-      "mape": 4.35,
+      "directional_accuracy": 77.94,
+      "lag0_corr": 0.6506,
+      "lag1_corr": 0.1993,
+      "mae": 1140.85,
+      "mape": 4.21,
       "n": 204,
-      "rmse": 1849.75,
-      "turning_point_accuracy": 75.31
+      "rmse": 1751.9,
+      "turning_point_accuracy": 80.25
     }
   },
   "schema_version": "petrotwin-unified-benchmark-v2"

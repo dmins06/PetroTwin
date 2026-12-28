@@ -10,13 +10,13 @@
   },
   "candidates": {
     "petrotwin-unified-v3.2": {
-      "crack_spread_active": false,
-      "manifest_sha256": "ee098f3780a39aaa61e5f489b85b12d2bb5f584ebb0179ae7a55b94e3f0b080b",
+      "crack_spread_active": true,
+      "manifest_sha256": "6751f0d913eb79c9b84bf29b3a321e0bb02ce402e32dbb5a9f012f2b2b19d4e2",
       "notes": "Packaged PetroTwin Unified Adaptive V3.2 (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI80/PI90). Kept in candidates so active V2 joblib contract stays intact until explicit promotion.",
       "package_dir": "artifacts/models/petrotwin-unified-v3.2",
       "package_id": "petrotwin-unified-v3.2",
       "package_version": "3.2.0",
-      "registered_at_utc": "2026-12-28T19:40:24Z"
+      "registered_at_utc": "2026-12-28T19:44:53Z"
     }
   },
   "history": [
