@@ -302,6 +302,32 @@ export function PetroTwinWorkspace() {
     return [...backtestRows, ...liveRows];
   }, [historyData, backtestRows, includeBacktest]);
 
+  const combinedOfficial = useMemo(() => {
+    const base = historyData?.official_actuals ?? [];
+    if (!backtestRows.length) return base;
+    const seenDates = new Set(base.map((p) => p.effective_at_local.slice(0, 10)));
+    const maxBaseDate = base.reduce(
+      (max, p) => (p.effective_at_local.slice(0, 10) > max ? p.effective_at_local.slice(0, 10) : max),
+      ""
+    );
+    const extras: typeof base = [];
+    for (const r of backtestRows) {
+      if (r.actual_price === null || r.actual_price === undefined) continue;
+      const d = r.target_effective_at_local.slice(0, 10);
+      if (d > maxBaseDate && !seenDates.has(d)) {
+        seenDates.add(d);
+        extras.push({
+          effective_at_local: r.target_effective_at_local,
+          product_id: r.product_id,
+          price_value: r.actual_price,
+          brent_usd_per_barrel: null,
+          usd_vnd_rate: null,
+        });
+      }
+    }
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [historyData, backtestRows]);
+
   const baseBrent = productsData?.latest_market.brent_usd_per_barrel ?? null;
   const baseFx = productsData?.latest_market.usd_vnd_rate ?? null;
 
@@ -878,7 +904,7 @@ export function PetroTwinWorkspace() {
                   <div className="grid gap-4 xl:grid-cols-12">
                     <div className="xl:col-span-8">
                       <PriceChart
-                        official={historyData?.official_actuals ?? []}
+                        official={combinedOfficial}
                         forecasts={combinedForecasts}
                         liveForecast={activeForecast}
                         liveForecastedAtUtc={forecastBatch?.forecasted_at_utc ?? null}
@@ -1176,7 +1202,7 @@ export function PetroTwinWorkspace() {
                               {locale === "en" ? "Logged points" : "Điểm dự báo"}
                             </dt>
                             <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-[#EAECEF]">
-                              {(historyData?.continuous_forecasts ?? []).length}
+                              {combinedForecasts.length}
                             </dd>
                           </div>
                           <div className="flex items-center justify-between">
@@ -1184,7 +1210,7 @@ export function PetroTwinWorkspace() {
                               {locale === "en" ? "Actual history" : "Lịch sử giá thật"}
                             </dt>
                             <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-[#EAECEF]">
-                              {(historyData?.official_actuals ?? []).length}
+                              {combinedOfficial.length}
                             </dd>
                           </div>
                         </dl>
@@ -1208,7 +1234,7 @@ export function PetroTwinWorkspace() {
                         {t.quickTabs.viewHistory}
                       </button>
                     </div>
-                    {(historyData?.continuous_forecasts ?? []).length === 0 ? (
+                    {combinedForecasts.length === 0 ? (
                       <p className="py-5 text-center text-xs text-slate-500 dark:text-[#848E9C]">
                         {locale === "en"
                           ? "No persisted forecast history for this product yet."
@@ -1235,7 +1261,7 @@ export function PetroTwinWorkspace() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 font-mono tabular-nums dark:divide-[#1E232D]">
-                            {[...(historyData?.continuous_forecasts ?? [])]
+                            {[...combinedForecasts]
                               .reverse()
                               .slice(0, 8)
                               .map((row) => (
@@ -1466,7 +1492,7 @@ export function PetroTwinWorkspace() {
                     selectedProduct={selectedProduct}
                     onSelectProduct={setSelectedProduct}
                     productsData={productsData}
-                    official={historyData?.official_actuals ?? []}
+                    official={combinedOfficial}
                     forecasts={combinedForecasts}
                     activeForecast={activeForecast}
                     forecastBatch={forecastBatch}
@@ -1742,7 +1768,7 @@ export function PetroTwinWorkspace() {
               {section === "history" && (
                 <section className="space-y-4">
                   <PriceChart
-                    official={historyData?.official_actuals ?? []}
+                    official={combinedOfficial}
                     forecasts={combinedForecasts}
                     liveForecast={activeForecast}
                     liveForecastedAtUtc={forecastBatch?.forecasted_at_utc ?? null}
