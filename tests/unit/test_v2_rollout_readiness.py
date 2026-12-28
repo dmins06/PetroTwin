@@ -129,6 +129,7 @@ def test_tidb_v2_migrations_are_idempotent_and_non_destructive() -> None:
         "008_tax_policy_tables.sql",
         "009_wti_and_crude_oil_tables.sql",
         "010_unified_dataset_registry.sql",
+        "011_sarimax_state_ledger.sql",
     ):
         sql = (REPO_ROOT / "database/mysql" / fname).read_text(encoding="utf-8").upper()
         assert "CREATE TABLE IF NOT EXISTS" in sql
