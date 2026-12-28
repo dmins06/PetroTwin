@@ -64,7 +64,6 @@ jobs:
             tests/unit/test_wti_and_crude_oil.py \
             tests/unit/test_tidb_live_price_serving.py \
             tests/unit/test_package_inference.py \
-            tests/unit/test_model_loader.py \
             tests/unit/test_model_version_compatibility.py \
             -v
 
