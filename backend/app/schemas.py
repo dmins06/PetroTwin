@@ -197,6 +197,8 @@ class ReadyResponse(BaseModel):
     reason: str | None = None
     rollback_active: bool = False
     registry_drift_detected: bool = False
+    model_state_synced: bool | None = None
+    state_freshness_status: str | None = None
 
 
 class ReconciliationRunItem(BaseModel):
