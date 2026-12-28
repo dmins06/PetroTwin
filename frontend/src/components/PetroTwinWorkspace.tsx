@@ -236,6 +236,17 @@ export function PetroTwinWorkspace() {
   const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending" | "backtest">("all");
   const [includeBacktest, setIncludeBacktest] = useState<boolean>(true);
   const [backtestRows, setBacktestRows] = useState<LoggedForecastRow[]>([]);
+  const [backtestSummary, setBacktestSummary] = useState<{
+    count: number;
+    mae: number | null;
+    rmse: number | null;
+    mape: number | null;
+    directional_accuracy?: number | null;
+    turning_point_accuracy?: number | null;
+    lag0_corr?: number | null;
+    lag1_corr?: number | null;
+  } | null>(null);
+  const [v3Benchmark, setV3Benchmark] = useState<import("@/lib/types").V3BenchmarkResponse | null>(null);
   const [historyData, setHistoryData] = useState<ForecastHistoryResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MonitoringMetricsResponse | null>(null);
   const [reconcileHistory, setReconcileHistory] = useState<ReconciliationHistoryResponse | null>(
@@ -280,9 +291,10 @@ export function PetroTwinWorkspace() {
   }, []);
 
   const loadProductHistory = useCallback(async (pid: string) => {
-    const [histRes, btRes] = await Promise.allSettled([
+    const [histRes, btRes, v3Res] = await Promise.allSettled([
       petroTwinApi.getForecastHistory(pid, 1000, 2000),
       petroTwinApi.getBacktestForecasts(pid),
+      petroTwinApi.getV3Benchmark(pid),
     ]);
     if (histRes.status === "fulfilled") {
       setHistoryData(histRes.value);
@@ -291,8 +303,15 @@ export function PetroTwinWorkspace() {
     }
     if (btRes.status === "fulfilled") {
       setBacktestRows(btRes.value.rows ?? []);
+      setBacktestSummary(btRes.value.summary ?? null);
     } else {
       setBacktestRows([]);
+      setBacktestSummary(null);
+    }
+    if (v3Res.status === "fulfilled") {
+      setV3Benchmark(v3Res.value);
+    } else {
+      setV3Benchmark(null);
     }
   }, []);
 
@@ -1217,6 +1236,141 @@ export function PetroTwinWorkspace() {
                       </div>
                     </aside>
                   </div>
+
+                  {/* Model Verification Metrics: MAE, RMSE, MAPE, Directional Accuracy + V3.1 Lag Benchmark */}
+                  {backtestSummary && (
+                    <div className="space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <MetricCard
+                          label={locale === "en" ? "MAE (Backtest)" : "MAE · Sai số tuyệt đối TB"}
+                          value={
+                            backtestSummary.mae !== null
+                              ? `${Math.round(backtestSummary.mae).toLocaleString(numberLocale)} đ`
+                              : "—"
+                          }
+                          sublabel={`${getProductLabel(selectedProduct, locale)} · n=${backtestSummary.count}`}
+                        />
+                        <MetricCard
+                          label={locale === "en" ? "RMSE (Backtest)" : "RMSE · Sai số bình phương TB"}
+                          value={
+                            backtestSummary.rmse !== null
+                              ? `${Math.round(backtestSummary.rmse).toLocaleString(numberLocale)} đ`
+                              : "—"
+                          }
+                          sublabel={selectedUnit}
+                        />
+                        <MetricCard
+                          label={locale === "en" ? "MAPE (Backtest)" : "MAPE · Sai số phần trăm TB"}
+                          value={
+                            backtestSummary.mape !== null
+                              ? `${backtestSummary.mape.toFixed(2)}%`
+                              : "—"
+                          }
+                          sublabel={locale === "en" ? "OOF 24–25 + V2 2026" : "OOF 24–25 + V2 2026"}
+                        />
+                        <MetricCard
+                          label={locale === "en" ? "Directional Accuracy" : "Độ chính xác xu hướng"}
+                          value={
+                            backtestSummary.directional_accuracy !== null &&
+                            backtestSummary.directional_accuracy !== undefined
+                              ? `${backtestSummary.directional_accuracy.toFixed(1)}%`
+                              : "—"
+                          }
+                          sublabel={
+                            backtestSummary.lag0_corr !== null &&
+                            backtestSummary.lag0_corr !== undefined
+                              ? `Lag-0: ${backtestSummary.lag0_corr.toFixed(2)} · Lag-1: ${(backtestSummary.lag1_corr ?? 0).toFixed(2)}`
+                              : locale === "en"
+                                ? "Direction hit rate"
+                                : "Tỷ lệ đoán đúng chiều"
+                          }
+                        />
+                      </div>
+
+                      {v3Benchmark && (
+                        <div className="glass-panel rounded-2xl p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5 dark:border-[#1E232D]">
+                            <div>
+                              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#EAECEF]">
+                                {locale === "en"
+                                  ? `V3.1 Direct Δy_t vs SARIMAX V2 (2026 Benchmark · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Overall"})`
+                                  : `So sánh kiểm chứng V3.1 Direct Δy_t vs SARIMAX V2 (2026 · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Tổng hợp"})`}
+                              </h3>
+                              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#848E9C]">
+                                {locale === "en"
+                                  ? "Intra-cycle Brent/FX momentum + regime-aware adaptive Ridge + Tax Engine V2 (strictly leakage-safe)"
+                                  : "Brent/FX trung bình & đà chu kỳ + Adaptive Ridge thích nghi sốc + Tax Engine V2 (chống rò rỉ dữ liệu)"}
+                              </p>
+                            </div>
+                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                              {locale === "en" ? "Phase-lag check" : "Kiểm chứng trễ pha"}
+                            </span>
+                          </div>
+                          {(() => {
+                            const set = v3Benchmark.product_metrics ?? v3Benchmark.overall;
+                            const rows = [
+                              { name: "Naive (y_prev)", m: set.naive, highlight: false },
+                              { name: "SARIMAX V2 (W4 + Tax)", m: set.sarimax_v2, highlight: false },
+                              { name: "V3.1 Direct Δy_t + Adaptive", m: set.v3_direct_adaptive, highlight: true },
+                            ];
+                            return (
+                              <div className="mt-2 overflow-x-auto">
+                                <table className="w-full text-left font-mono text-xs tabular-nums">
+                                  <thead>
+                                    <tr className="border-b border-slate-200/80 text-[10px] uppercase text-slate-500 dark:border-[#1E232D] dark:text-[#848E9C]">
+                                      <th className="py-2 pr-3 font-medium">{locale === "en" ? "Model" : "Mô hình"}</th>
+                                      <th className="py-2 pr-3 text-right font-medium">MAE</th>
+                                      <th className="py-2 pr-3 text-right font-medium">RMSE</th>
+                                      <th className="py-2 pr-3 text-right font-medium">MAPE</th>
+                                      <th className="py-2 pr-3 text-right font-medium">Dir. Acc</th>
+                                      <th className="py-2 pr-3 text-right font-medium">Turning Pt</th>
+                                      <th className="py-2 pr-3 text-right font-medium">Lag-0 corr</th>
+                                      <th className="py-2 text-right font-medium">Lag-1 corr</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 dark:divide-[#1E232D]">
+                                    {rows.map((row) => (
+                                      <tr
+                                        key={row.name}
+                                        className={
+                                          row.highlight
+                                            ? "bg-emerald-500/10 font-semibold text-emerald-800 dark:text-emerald-200"
+                                            : "text-slate-700 dark:text-[#EAECEF]"
+                                        }
+                                      >
+                                        <td className="py-2 pr-3 font-sans">{row.name}</td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {row.m.mae !== null ? `${Math.round(row.m.mae).toLocaleString(numberLocale)} đ` : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {row.m.rmse !== null ? `${Math.round(row.m.rmse).toLocaleString(numberLocale)} đ` : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {row.m.mape !== null ? `${row.m.mape.toFixed(2)}%` : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {row.m.directional_accuracy !== null ? `${row.m.directional_accuracy.toFixed(1)}%` : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {row.m.turning_point_accuracy !== null ? `${row.m.turning_point_accuracy.toFixed(1)}%` : "—"}
+                                        </td>
+                                        <td className="py-2 pr-3 text-right">
+                                          {row.m.lag0_corr !== null ? row.m.lag0_corr.toFixed(3) : "—"}
+                                        </td>
+                                        <td className="py-2 text-right">
+                                          {row.m.lag1_corr !== null ? row.m.lag1_corr.toFixed(3) : "—"}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Compact Forecast History Table directly below Chart */}
                   <div className="glass-panel rounded-2xl p-4">

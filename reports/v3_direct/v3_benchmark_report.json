@@ -1,0 +1,206 @@
+{
+  "schema_version": "petrotwin-v3-benchmark-v1",
+  "generated_at_utc": "2026-12-28T18:03:43Z",
+  "model_name": "V3.1 Direct Δy_t (Intra-Cycle Brent/FX + Adaptive Weighted Ridge + Tax Engine)",
+  "leakage_safe": true,
+  "overall": {
+    "naive": {
+      "n": 204,
+      "mae": 1446.18,
+      "rmse": 2295.41,
+      "mape": 5.22,
+      "directional_accuracy": 0.0,
+      "turning_point_accuracy": 0.0,
+      "lag0_corr": null,
+      "lag1_corr": null
+    },
+    "sarimax_v2": {
+      "n": 204,
+      "mae": 1232.57,
+      "rmse": 2067.3,
+      "mape": 4.42,
+      "directional_accuracy": 71.57,
+      "turning_point_accuracy": 62.96,
+      "lag0_corr": 0.4273,
+      "lag1_corr": 0.409
+    },
+    "v3_direct_adaptive": {
+      "n": 204,
+      "mae": 1176.63,
+      "rmse": 1849.75,
+      "mape": 4.35,
+      "directional_accuracy": 74.51,
+      "turning_point_accuracy": 75.31,
+      "lag0_corr": 0.6184,
+      "lag1_corr": 0.334
+    }
+  },
+  "by_product": {
+    "gasoline_e5_ron92_ii": {
+      "naive": {
+        "n": 56,
+        "mae": 1074.82,
+        "rmse": 1496.5,
+        "mape": 4.68,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 56,
+        "mae": 888.26,
+        "rmse": 1312.72,
+        "mape": 3.86,
+        "directional_accuracy": 75.0,
+        "turning_point_accuracy": 80.0,
+        "lag0_corr": 0.4827,
+        "lag1_corr": 0.2535
+      },
+      "v3_direct_adaptive": {
+        "n": 56,
+        "mae": 833.83,
+        "rmse": 1181.45,
+        "mape": 3.7,
+        "directional_accuracy": 75.0,
+        "turning_point_accuracy": 80.0,
+        "lag0_corr": 0.6205,
+        "lag1_corr": 0.1595
+      }
+    },
+    "diesel_005s_ii": {
+      "naive": {
+        "n": 56,
+        "mae": 1642.14,
+        "rmse": 2570.64,
+        "mape": 5.59,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 56,
+        "mae": 1427.13,
+        "rmse": 2359.51,
+        "mape": 4.78,
+        "directional_accuracy": 67.86,
+        "turning_point_accuracy": 42.11,
+        "lag0_corr": 0.3923,
+        "lag1_corr": 0.55
+      },
+      "v3_direct_adaptive": {
+        "n": 56,
+        "mae": 1373.72,
+        "rmse": 2154.36,
+        "mape": 4.74,
+        "directional_accuracy": 75.0,
+        "turning_point_accuracy": 68.42,
+        "lag0_corr": 0.5969,
+        "lag1_corr": 0.352
+      }
+    },
+    "diesel_0001s_v": {
+      "naive": {
+        "n": 56,
+        "mae": 1608.39,
+        "rmse": 2512.6,
+        "mape": 5.27,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 56,
+        "mae": 1373.97,
+        "rmse": 2342.32,
+        "mape": 4.44,
+        "directional_accuracy": 67.86,
+        "turning_point_accuracy": 47.37,
+        "lag0_corr": 0.3579,
+        "lag1_corr": 0.3323
+      },
+      "v3_direct_adaptive": {
+        "n": 56,
+        "mae": 1351.14,
+        "rmse": 2095.03,
+        "mape": 4.51,
+        "directional_accuracy": 75.0,
+        "turning_point_accuracy": 68.42,
+        "lag0_corr": 0.6005,
+        "lag1_corr": 0.3301
+      }
+    },
+    "gasoline_ron95_iii": {
+      "naive": {
+        "n": 26,
+        "mae": 1350.77,
+        "rmse": 1979.12,
+        "mape": 5.15,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 26,
+        "mae": 1186.17,
+        "rmse": 1768.47,
+        "mape": 4.53,
+        "directional_accuracy": 73.08,
+        "turning_point_accuracy": 71.43,
+        "lag0_corr": 0.4155,
+        "lag1_corr": 0.1803
+      },
+      "v3_direct_adaptive": {
+        "n": 26,
+        "mae": 1193.06,
+        "rmse": 1518.24,
+        "mape": 4.74,
+        "directional_accuracy": 73.08,
+        "turning_point_accuracy": 78.57,
+        "lag0_corr": 0.6436,
+        "lag1_corr": 0.0013
+      }
+    },
+    "kerosene_ko": {
+      "naive": {
+        "n": 10,
+        "mae": 1768.0,
+        "rmse": 3521.51,
+        "mape": 6.2,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 10,
+        "mae": 1399.97,
+        "rmse": 2738.92,
+        "mape": 4.99,
+        "directional_accuracy": 90.0,
+        "turning_point_accuracy": 100.0,
+        "lag0_corr": 0.9398,
+        "lag1_corr": 0.9087
+      },
+      "v3_direct_adaptive": {
+        "n": 10,
+        "mae": 972.75,
+        "rmse": 2328.17,
+        "mape": 3.89,
+        "directional_accuracy": 70.0,
+        "turning_point_accuracy": 100.0,
+        "lag0_corr": 0.7135,
+        "lag1_corr": 0.9846
+      }
+    }
+  },
+  "notes": [
+    "All features strictly use market observations dated < target_date.",
+    "Weights decay faster (0.90, window=36) when intra-cycle or 3d Brent move >= 8%.",
+    "Known statutory tax_delta_vnd from Tax Policy Engine V2 is added deterministically.",
+    "Zero external dependencies; reproduces cleanly via `python3 src/petrotwin/models/v3_benchmark.py`."
+  ]
+}

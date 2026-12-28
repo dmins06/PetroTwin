@@ -542,8 +542,50 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
             mae = round(sum(abs_errs) / len(abs_errs), 2) if abs_errs else None
             rmse = round((sum(sq_errs) / len(sq_errs)) ** 0.5, 2) if sq_errs else None
             mape = round(sum(pct_errs) / len(pct_errs), 2) if pct_errs else None
+
+            dy_true: list[float] = []
+            dy_pred: list[float] = []
+            dir_hits = 0
+            dir_total = 0
+            tp_hits = 0
+            tp_total = 0
+            for r in rows:
+                yp = r.get("latest_domestic_price")
+                yt = r.get("actual_price")
+                if yp is None or yt is None:
+                    continue
+                dt = yt - yp
+                dp = r["scenario_no_bog"] - yp
+                if abs(dt) > 1e-9:
+                    dir_total += 1
+                    if dt * dp > 0:
+                        dir_hits += 1
+                    if dy_true and dy_true[-1] * dt < 0:
+                        tp_total += 1
+                        if dt * dp > 0:
+                            tp_hits += 1
+                dy_true.append(dt)
+                dy_pred.append(dp)
+
+            directional_accuracy = round((dir_hits / dir_total) * 100.0, 2) if dir_total else None
+            turning_point_accuracy = round((tp_hits / tp_total) * 100.0, 2) if tp_total else None
+
+            def _pearson(xs: list[float], ys: list[float]) -> float | None:
+                if len(xs) < 5 or len(xs) != len(ys):
+                    return None
+                mx = sum(xs) / len(xs)
+                my = sum(ys) / len(ys)
+                num = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+                dx = sum((x - mx) ** 2 for x in xs) ** 0.5
+                dy = sum((y - my) ** 2 for y in ys) ** 0.5
+                if dx < 1e-12 or dy < 1e-12:
+                    return None
+                return round(num / (dx * dy), 4)
+
+            lag0_corr = _pearson(dy_pred, dy_true)
+            lag1_corr = _pearson(dy_pred[1:], dy_true[:-1]) if len(dy_true) >= 6 else None
         else:
-            mae = rmse = mape = None
+            mae = rmse = mape = directional_accuracy = turning_point_accuracy = lag0_corr = lag1_corr = None
         return {
             "product_id": product_id,
             "count": n,
@@ -552,8 +594,37 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                 "mae": mae,
                 "rmse": rmse,
                 "mape": mape,
+                "directional_accuracy": directional_accuracy,
+                "turning_point_accuracy": turning_point_accuracy,
+                "lag0_corr": lag0_corr,
+                "lag1_corr": lag1_corr,
             },
             "rows": rows,
+        }
+
+    @app.get("/api/v1/forecasts/v3-benchmark", tags=["Forecast"])
+    def get_v3_benchmark(
+        request: Request,
+        product_id: str | None = Query(default=None, description="Optional product_id filter"),
+    ) -> dict[str, Any]:
+        report_path = _repo_root(request) / "reports/v3_direct/v3_benchmark_report.json"
+        if not report_path.is_file():
+            raise HTTPException(status_code=503, detail="V3 benchmark report unavailable.")
+        key = (str(report_path), report_path.stat().st_mtime_ns)
+        if _tax_cache.get("v3_bench_key") != key or _tax_cache.get("v3_bench") is None:
+            _tax_cache["v3_bench"] = json.loads(report_path.read_text(encoding="utf-8"))
+            _tax_cache["v3_bench_key"] = key
+        rep = _tax_cache["v3_bench"]
+        prod_metrics = rep.get("by_product", {}).get(product_id) if product_id else None
+        return {
+            "schema_version": rep.get("schema_version"),
+            "generated_at_utc": rep.get("generated_at_utc"),
+            "model_name": rep.get("model_name"),
+            "leakage_safe": rep.get("leakage_safe", True),
+            "overall": rep.get("overall"),
+            "product_id": product_id,
+            "product_metrics": prod_metrics,
+            "notes": rep.get("notes", []),
         }
 
     return app

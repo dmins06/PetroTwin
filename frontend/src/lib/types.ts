@@ -409,6 +409,40 @@ export interface BacktestForecastsResponse {
     mae: number | null;
     rmse: number | null;
     mape: number | null;
+    directional_accuracy?: number | null;
+    turning_point_accuracy?: number | null;
+    lag0_corr?: number | null;
+    lag1_corr?: number | null;
   };
   rows: LoggedForecastRow[];
+}
+
+export interface V3MetricSet {
+  n: number;
+  mae: number | null;
+  rmse: number | null;
+  mape: number | null;
+  directional_accuracy: number | null;
+  turning_point_accuracy: number | null;
+  lag0_corr: number | null;
+  lag1_corr: number | null;
+}
+
+export interface V3BenchmarkResponse {
+  schema_version: string;
+  generated_at_utc: string;
+  model_name: string;
+  leakage_safe: boolean;
+  overall: {
+    naive: V3MetricSet;
+    sarimax_v2: V3MetricSet;
+    v3_direct_adaptive: V3MetricSet;
+  };
+  product_id: string | null;
+  product_metrics: {
+    naive: V3MetricSet;
+    sarimax_v2: V3MetricSet;
+    v3_direct_adaptive: V3MetricSet;
+  } | null;
+  notes: string[];
 }

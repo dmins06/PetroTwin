@@ -16,6 +16,7 @@ import type {
   TaxPolicyResponse,
   TaxScenarioRequest,
   TaxScenarioResponse,
+  V3BenchmarkResponse,
 } from "./types";
 
 export class PetroTwinApiError extends Error {
@@ -231,5 +232,9 @@ export const petroTwinApi = {
   getBacktestForecasts: (productId?: string) => {
     const query = productId ? `?product_id=${encodeURIComponent(productId)}` : "";
     return requestJson<BacktestForecastsResponse>(`/api/v1/forecasts/backtest${query}`);
+  },
+  getV3Benchmark: (productId?: string) => {
+    const query = productId ? `?product_id=${encodeURIComponent(productId)}` : "";
+    return requestJson<V3BenchmarkResponse>(`/api/v1/forecasts/v3-benchmark${query}`);
   },
 };
