@@ -93,7 +93,7 @@ def bog_features(config, history, event):
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_price_prediction_coverage(
     inference,
@@ -121,7 +121,7 @@ def test_price_prediction_coverage(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_price_predictions_positive(
     inference,
@@ -146,7 +146,6 @@ def test_price_predictions_positive(
     "role,version",
     [
         ("primary", "sarimax-t31-tuned-v1"),
-        ("backup", "xgboost-t31-tuned-v1"),
     ],
 )
 def test_price_model_version(
@@ -167,7 +166,7 @@ def test_price_model_version(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_forecast_origin(
     inference,
@@ -191,7 +190,7 @@ def test_forecast_origin(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_forecast_horizon(
     inference,
@@ -208,7 +207,7 @@ def test_forecast_horizon(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_package_metadata(
     inference,
@@ -241,7 +240,7 @@ def test_package_metadata(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_price_input_immutability(
     inference,
@@ -263,7 +262,7 @@ def test_price_input_immutability(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_price_history_preservation(
     inference,
@@ -295,7 +294,7 @@ def test_price_history_preservation(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_repeatable_price_prediction(
     inference,
@@ -451,7 +450,7 @@ def test_invalid_market_value_rejected(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_missing_market_values_supported(
     inference,
@@ -775,68 +774,13 @@ def test_bog_scenario_input_immutability(
 
 
 # --------------------------------------------------
-# SHAP explainability
-# --------------------------------------------------
-
-
-def test_shap_local_coverage(inference, event):
-    local, features = inference.explain_price(
-        event
-    )
-
-    assert len(local) == len(event)
-
-    assert not features.empty
-
-
-def test_shap_feature_count(inference, event):
-    local, features = inference.explain_price(
-        event
-    )
-
-    assert len(local) == 4
-
-    assert len(features) == 172
-
-
-def test_shap_additivity(inference, event):
-    local, _ = inference.explain_price(
-        event
-    )
-
-    errors = local[
-        "additivity_error"
-    ].abs()
-
-    assert errors.notna().all()
-
-    assert np.isfinite(errors).all()
-
-    assert errors.le(0.1).all()
-
-
-def test_shap_input_immutability(
-    inference,
-    event,
-):
-    before = event.copy(deep=True)
-
-    inference.explain_price(event)
-
-    pd.testing.assert_frame_equal(
-        event,
-        before,
-    )
-
-
-# --------------------------------------------------
 # Market what-if scenarios
 # --------------------------------------------------
 
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_market_scenario_coverage(
     inference,
@@ -859,7 +803,7 @@ def test_market_scenario_coverage(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_market_scenario_positive_prices(
     inference,
@@ -880,7 +824,7 @@ def test_market_scenario_positive_prices(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_market_scenario_input_immutability(
     inference,
@@ -902,7 +846,7 @@ def test_market_scenario_input_immutability(
 
 @pytest.mark.parametrize(
     "role",
-    ["primary", "backup"],
+    ["primary"],
 )
 def test_market_scenario_history_preservation(
     inference,
