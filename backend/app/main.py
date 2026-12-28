@@ -482,6 +482,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                         "bog_probability": None,
                         "actual_price": round(y_true, 2),
                         "abs_error": round(abs_err, 2),
+                        "used_fallback": str(r.get("used_fallback") or "").strip().lower() == "true",
                         "status": "backtest_oof",
                     })
 
@@ -598,18 +599,47 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
             all_rows = _load_backtest_rows(request)
             rows = [r for r in all_rows if r["product_id"] == product_id]
         n = len(rows)
-        if n > 0:
-            errs = [r["scenario_no_bog"] - r["actual_price"] for r in rows if r["actual_price"] is not None]
+        fallback_excluded = sum(1 for r in rows if r.get("used_fallback"))
+        eval_rows = [r for r in rows if r["actual_price"] is not None and not r.get("used_fallback")]
+        eval_count = len(eval_rows)
+        if eval_count > 0:
+            errs = [r["scenario_no_bog"] - r["actual_price"] for r in eval_rows]
             abs_errs = [abs(e) for e in errs]
             sq_errs = [e * e for e in errs]
             pct_errs = [
                 abs(r["scenario_no_bog"] - r["actual_price"]) / r["actual_price"] * 100.0
-                for r in rows
+                for r in eval_rows
                 if r["actual_price"] and r["actual_price"] > 0
             ]
             mae = round(sum(abs_errs) / len(abs_errs), 2) if abs_errs else None
             rmse = round((sum(sq_errs) / len(sq_errs)) ** 0.5, 2) if sq_errs else None
             mape = round(sum(pct_errs) / len(pct_errs), 2) if pct_errs else None
+            bias = round(sum(errs) / len(errs), 2) if errs else None
+            if len(errs) >= 2:
+                mean_err = sum(errs) / len(errs)
+                error_std = round((sum((e - mean_err) ** 2 for e in errs) / len(errs)) ** 0.5, 2)
+            else:
+                error_std = None
+            sorted_abs = sorted(abs_errs)
+            if sorted_abs:
+                p90_idx = min(len(sorted_abs) - 1, int(round(0.90 * (len(sorted_abs) - 1))))
+                p90_abs_error = round(sorted_abs[p90_idx], 2)
+                max_abs_error = round(sorted_abs[-1], 2)
+            else:
+                p90_abs_error = max_abs_error = None
+            rmse_mae_ratio = round(rmse / mae, 2) if (rmse is not None and mae and mae > 0) else None
+
+            naive_abs_errs = [
+                abs(r["actual_price"] - r["latest_domestic_price"])
+                for r in eval_rows
+                if r.get("latest_domestic_price") is not None
+            ]
+            naive_mae = round(sum(naive_abs_errs) / len(naive_abs_errs), 2) if naive_abs_errs else None
+            mae_skill_pct = (
+                round((1.0 - (mae / naive_mae)) * 100.0, 2)
+                if (mae is not None and naive_mae and naive_mae > 0)
+                else None
+            )
 
             dy_true: list[float] = []
             dy_pred: list[float] = []
@@ -617,7 +647,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
             dir_total = 0
             tp_hits = 0
             tp_total = 0
-            for r in rows:
+            for r in eval_rows:
                 yp = r.get("latest_domestic_price")
                 yt = r.get("actual_price")
                 if yp is None or yt is None:
@@ -653,16 +683,30 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
             lag0_corr = _pearson(dy_pred, dy_true)
             lag1_corr = _pearson(dy_pred[1:], dy_true[:-1]) if len(dy_true) >= 6 else None
         else:
-            mae = rmse = mape = directional_accuracy = turning_point_accuracy = lag0_corr = lag1_corr = None
+            mae = rmse = mape = bias = error_std = p90_abs_error = max_abs_error = None
+            rmse_mae_ratio = naive_mae = mae_skill_pct = None
+            directional_accuracy = turning_point_accuracy = lag0_corr = lag1_corr = None
+            dir_hits = dir_total = 0
         return {
             "product_id": product_id,
             "count": n,
             "summary": {
                 "count": n,
+                "eval_count": eval_count,
+                "fallback_excluded": fallback_excluded,
                 "mae": mae,
                 "rmse": rmse,
                 "mape": mape,
+                "bias": bias,
+                "error_std": error_std,
+                "p90_abs_error": p90_abs_error,
+                "max_abs_error": max_abs_error,
+                "rmse_mae_ratio": rmse_mae_ratio,
+                "naive_mae": naive_mae,
+                "mae_skill_pct": mae_skill_pct,
                 "directional_accuracy": directional_accuracy,
+                "dir_hits": dir_hits,
+                "dir_total": dir_total,
                 "turning_point_accuracy": turning_point_accuracy,
                 "lag0_corr": lag0_corr,
                 "lag1_corr": lag1_corr,

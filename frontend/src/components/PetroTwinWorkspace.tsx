@@ -239,10 +239,21 @@ export function PetroTwinWorkspace() {
   const [backtestRows, setBacktestRows] = useState<LoggedForecastRow[]>([]);
   const [backtestSummary, setBacktestSummary] = useState<{
     count: number;
+    eval_count?: number;
+    fallback_excluded?: number;
     mae: number | null;
     rmse: number | null;
     mape: number | null;
+    bias?: number | null;
+    error_std?: number | null;
+    p90_abs_error?: number | null;
+    max_abs_error?: number | null;
+    rmse_mae_ratio?: number | null;
+    naive_mae?: number | null;
+    mae_skill_pct?: number | null;
     directional_accuracy?: number | null;
+    dir_hits?: number;
+    dir_total?: number;
     turning_point_accuracy?: number | null;
     lag0_corr?: number | null;
     lag1_corr?: number | null;
@@ -1238,72 +1249,178 @@ export function PetroTwinWorkspace() {
                     </aside>
                   </div>
 
-                  {/* Model Verification Metrics: MAE, RMSE, MAPE, Directional Accuracy + V3.1 Lag Benchmark */}
+                  {/* Model Verification Metrics: Accuracy, Stability, Tail Risk & Timing */}
                   {backtestSummary && (
-                    <div className="space-y-3">
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <MetricCard
-                          label={locale === "en" ? "MAE (Backtest)" : "MAE · Sai số tuyệt đối TB"}
-                          value={
-                            backtestSummary.mae !== null
-                              ? `${Math.round(backtestSummary.mae).toLocaleString(numberLocale)} đ`
-                              : "—"
-                          }
-                          sublabel={`${getProductLabel(selectedProduct, locale)} · n=${backtestSummary.count}`}
-                        />
-                        <MetricCard
-                          label={locale === "en" ? "RMSE (Backtest)" : "RMSE · Sai số bình phương TB"}
-                          value={
-                            backtestSummary.rmse !== null
-                              ? `${Math.round(backtestSummary.rmse).toLocaleString(numberLocale)} đ`
-                              : "—"
-                          }
-                          sublabel={selectedUnit}
-                        />
-                        <MetricCard
-                          label={locale === "en" ? "MAPE (Backtest)" : "MAPE · Sai số phần trăm TB"}
-                          value={
-                            backtestSummary.mape !== null
-                              ? `${backtestSummary.mape.toFixed(2)}%`
-                              : "—"
-                          }
-                          sublabel={locale === "en" ? "OOF 24–25 + V2 2026" : "OOF 24–25 + V2 2026"}
-                        />
-                        <MetricCard
-                          label={locale === "en" ? "Directional Accuracy" : "Độ chính xác xu hướng"}
-                          value={
-                            backtestSummary.directional_accuracy !== null &&
-                            backtestSummary.directional_accuracy !== undefined
-                              ? `${backtestSummary.directional_accuracy.toFixed(1)}%`
-                              : "—"
-                          }
-                          sublabel={
-                            backtestSummary.lag0_corr !== null &&
-                            backtestSummary.lag0_corr !== undefined
-                              ? `Lag-0: ${backtestSummary.lag0_corr.toFixed(2)} · Lag-1: ${(backtestSummary.lag1_corr ?? 0).toFixed(2)}`
-                              : locale === "en"
-                                ? "Direction hit rate"
-                                : "Tỷ lệ đoán đúng chiều"
-                          }
-                        />
+                    <div className="glass-panel space-y-4 rounded-2xl p-5 font-sans">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
+                        <div>
+                          <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+                            {locale === "en"
+                              ? `Model Accuracy & Stability · ${getProductLabel(selectedProduct, locale)}`
+                              : `Đánh giá độ chính xác & ổn định · ${getProductLabel(selectedProduct, locale)}`}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                            {locale === "en"
+                              ? `Scored on n=${backtestSummary.eval_count ?? backtestSummary.count} real cycles (Unified 50/50 + valid OOF)`
+                              : `Tính trên n=${backtestSummary.eval_count ?? backtestSummary.count} kỳ thực tế (Unified 50/50 + OOF hợp lệ)`}
+                            {(backtestSummary.fallback_excluded ?? 0) > 0
+                              ? locale === "en"
+                                ? ` · ${backtestSummary.fallback_excluded} cold-start fallback rows excluded from KPI`
+                                : ` · đã loại ${backtestSummary.fallback_excluded} kỳ cold-start fallback khỏi KPI`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {backtestSummary.mae_skill_pct !== null &&
+                            backtestSummary.mae_skill_pct !== undefined && (
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                                  backtestSummary.mae_skill_pct > 0
+                                    ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                }`}
+                              >
+                                {locale === "en"
+                                  ? `Skill vs Naive: ${backtestSummary.mae_skill_pct > 0 ? "+" : ""}${backtestSummary.mae_skill_pct.toFixed(1)}%`
+                                  : `So với Naive: ${backtestSummary.mae_skill_pct > 0 ? "+" : ""}${backtestSummary.mae_skill_pct.toFixed(1)}%`}
+                              </span>
+                            )}
+                          <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                            {locale === "en" ? "Real Data · No Leakage" : "Dữ liệu thật · Không leakage"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Tier 1: Accuracy & Trend */}
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                          {locale === "en" ? "Accuracy & Trend" : "1. Độ chính xác & xu hướng"}
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <MetricCard
+                            label={locale === "en" ? "MAE" : "MAE · Sai số tuyệt đối TB"}
+                            value={
+                              backtestSummary.mae !== null
+                                ? `${Math.round(backtestSummary.mae).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={
+                              backtestSummary.naive_mae !== null &&
+                              backtestSummary.naive_mae !== undefined
+                                ? `Naive: ${Math.round(backtestSummary.naive_mae).toLocaleString(numberLocale)} đ`
+                                : selectedUnit
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "RMSE" : "RMSE · Nhạy cú sốc"}
+                            value={
+                              backtestSummary.rmse !== null
+                                ? `${Math.round(backtestSummary.rmse).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={
+                              backtestSummary.rmse_mae_ratio !== null &&
+                              backtestSummary.rmse_mae_ratio !== undefined
+                                ? `RMSE/MAE: ${backtestSummary.rmse_mae_ratio.toFixed(2)}`
+                                : selectedUnit
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "MAPE" : "MAPE · Sai số % TB"}
+                            value={
+                              backtestSummary.mape !== null
+                                ? `${backtestSummary.mape.toFixed(2)}%`
+                                : "—"
+                            }
+                            sublabel={
+                              locale === "en"
+                                ? `n=${backtestSummary.eval_count ?? backtestSummary.count} valid cycles`
+                                : `n=${backtestSummary.eval_count ?? backtestSummary.count} kỳ hợp lệ`
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Directional Accuracy" : "Độ chính xác xu hướng"}
+                            value={
+                              backtestSummary.directional_accuracy !== null &&
+                              backtestSummary.directional_accuracy !== undefined
+                                ? `${backtestSummary.directional_accuracy.toFixed(1)}%`
+                                : "—"
+                            }
+                            sublabel={
+                              backtestSummary.dir_total
+                                ? `${backtestSummary.dir_hits ?? 0}/${backtestSummary.dir_total} · Lag-0: ${(backtestSummary.lag0_corr ?? 0).toFixed(2)} · Lag-1: ${(backtestSummary.lag1_corr ?? 0).toFixed(2)}`
+                                : locale === "en"
+                                  ? "Direction hit rate"
+                                  : "Tỷ lệ đoán đúng chiều"
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      {/* Tier 2: Stability & Tail Risk */}
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                          {locale === "en" ? "Stability & Tail Risk" : "2. Độ ổn định & rủi ro đuôi"}
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <MetricCard
+                            label={locale === "en" ? "Bias (Mean Error)" : "Bias · Lệch TB (Dự − Thực)"}
+                            value={
+                              backtestSummary.bias !== null && backtestSummary.bias !== undefined
+                                ? `${backtestSummary.bias > 0 ? "+" : ""}${Math.round(backtestSummary.bias).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "Closer to 0 = unbiased" : "Càng gần 0 càng cân bằng"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Error Std (σ)" : "Độ lệch chuẩn sai số (σ)"}
+                            value={
+                              backtestSummary.error_std !== null &&
+                              backtestSummary.error_std !== undefined
+                                ? `${Math.round(backtestSummary.error_std).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "Dispersion across cycles" : "Độ phân tán giữa các kỳ"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "P90 |Error|" : "P90 |Sai số|"}
+                            value={
+                              backtestSummary.p90_abs_error !== null &&
+                              backtestSummary.p90_abs_error !== undefined
+                                ? `${Math.round(backtestSummary.p90_abs_error).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "90% of cycles ≤ this" : "90% kỳ sai số dưới mức này"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Max |Error|" : "Max |Sai số| (Cú sốc)"}
+                            value={
+                              backtestSummary.max_abs_error !== null &&
+                              backtestSummary.max_abs_error !== undefined
+                                ? `${Math.round(backtestSummary.max_abs_error).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "Worst single cycle" : "Kỳ lệch lớn nhất"}
+                          />
+                        </div>
                       </div>
 
                       {v3Benchmark && (
-                        <div className="glass-panel rounded-2xl p-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5 dark:border-[#1E232D]">
+                        <div className="border-t border-slate-200/70 pt-4 dark:border-white/[0.08]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
                             <div>
-                              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#EAECEF]">
+                              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#EAECEF]">
                                 {locale === "en"
-                                  ? `PetroTwin Unified Model Evaluation (2026 · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Overall"})`
-                                  : `Kiểm chứng Mô hình Thống nhất PetroTwin Unified (2026 · ${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Tổng hợp"})`}
-                              </h3>
+                                  ? `2026 Model Benchmark (${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Overall"})`
+                                  : `So sánh mô hình năm 2026 (${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Tổng hợp"})`}
+                              </h4>
                               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#848E9C]">
                                 {locale === "en"
                                   ? "Fixed 50/50 ensemble: 50% SARIMAX V2 (W4 + Tax) + 50% V3.1 Direct Δy_t Adaptive (zero weight tuning / no leakage)"
                                   : "Tổng hợp cố định 50/50: 50% SARIMAX V2 + 50% V3.1 Direct Δy_t Adaptive (không tinh chỉnh trọng số / không leakage)"}
                               </p>
                             </div>
-                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                               {locale === "en" ? "Active · Unified 50/50" : "Đang hiển thị · Unified 50/50"}
                             </span>
                           </div>
@@ -1318,18 +1435,18 @@ export function PetroTwinWorkspace() {
                                 : []),
                             ];
                             return (
-                              <div className="mt-2 overflow-x-auto">
+                              <div className="mt-1 overflow-x-auto">
                                 <table className="w-full text-left font-mono text-xs tabular-nums">
                                   <thead>
-                                    <tr className="border-b border-slate-200/80 text-[10px] uppercase text-slate-500 dark:border-[#1E232D] dark:text-[#848E9C]">
-                                      <th className="py-2 pr-3 font-medium">{locale === "en" ? "Model" : "Mô hình"}</th>
-                                      <th className="py-2 pr-3 text-right font-medium">MAE</th>
-                                      <th className="py-2 pr-3 text-right font-medium">RMSE</th>
-                                      <th className="py-2 pr-3 text-right font-medium">MAPE</th>
-                                      <th className="py-2 pr-3 text-right font-medium">Dir. Acc</th>
-                                      <th className="py-2 pr-3 text-right font-medium">Turning Pt</th>
-                                      <th className="py-2 pr-3 text-right font-medium">Lag-0 corr</th>
-                                      <th className="py-2 text-right font-medium">Lag-1 corr</th>
+                                    <tr className="border-b border-slate-200/80 font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-[#1E232D] dark:text-[#848E9C]">
+                                      <th className="py-2 pr-3">{locale === "en" ? "Model" : "Mô hình"}</th>
+                                      <th className="py-2 pr-3 text-right">MAE</th>
+                                      <th className="py-2 pr-3 text-right">RMSE</th>
+                                      <th className="py-2 pr-3 text-right">MAPE</th>
+                                      <th className="py-2 pr-3 text-right">Dir. Acc</th>
+                                      <th className="py-2 pr-3 text-right">Turning Pt</th>
+                                      <th className="py-2 pr-3 text-right">Lag-0 corr</th>
+                                      <th className="py-2 text-right">Lag-1 corr</th>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-slate-100 dark:divide-[#1E232D]">
@@ -1342,26 +1459,26 @@ export function PetroTwinWorkspace() {
                                             : "text-slate-700 dark:text-[#EAECEF]"
                                         }
                                       >
-                                        <td className="py-2 pr-3 font-sans">{row.name}</td>
-                                        <td className="py-2 pr-3 text-right">
+                                        <td className="py-2.5 pr-3 font-sans">{row.name}</td>
+                                        <td className="py-2.5 pr-3 text-right">
                                           {row.m.mae !== null ? `${Math.round(row.m.mae).toLocaleString(numberLocale)} đ` : "—"}
                                         </td>
-                                        <td className="py-2 pr-3 text-right">
+                                        <td className="py-2.5 pr-3 text-right">
                                           {row.m.rmse !== null ? `${Math.round(row.m.rmse).toLocaleString(numberLocale)} đ` : "—"}
                                         </td>
-                                        <td className="py-2 pr-3 text-right">
+                                        <td className="py-2.5 pr-3 text-right">
                                           {row.m.mape !== null ? `${row.m.mape.toFixed(2)}%` : "—"}
                                         </td>
-                                        <td className="py-2 pr-3 text-right">
+                                        <td className="py-2.5 pr-3 text-right">
                                           {row.m.directional_accuracy !== null ? `${row.m.directional_accuracy.toFixed(1)}%` : "—"}
                                         </td>
-                                        <td className="py-2 pr-3 text-right">
+                                        <td className="py-2.5 pr-3 text-right">
                                           {row.m.turning_point_accuracy !== null ? `${row.m.turning_point_accuracy.toFixed(1)}%` : "—"}
                                         </td>
-                                        <td className="py-2 pr-3 text-right">
+                                        <td className="py-2.5 pr-3 text-right">
                                           {row.m.lag0_corr !== null ? row.m.lag0_corr.toFixed(3) : "—"}
                                         </td>
-                                        <td className="py-2 text-right">
+                                        <td className="py-2.5 text-right">
                                           {row.m.lag1_corr !== null ? row.m.lag1_corr.toFixed(3) : "—"}
                                         </td>
                                       </tr>
