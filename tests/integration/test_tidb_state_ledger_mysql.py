@@ -33,8 +33,14 @@ pytestmark = pytest.mark.skipif(
 
 
 def _execute_sql_script(store: TiDBForecastLogStore, sql_path: Path) -> None:
-    raw = sql_path.read_text(encoding="utf-8")
-    statements = [s.strip() for s in raw.split(";") if s.strip() and not s.strip().startswith("--")]
+    lines = [
+        line
+        for line in sql_path.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("--")
+    ]
+    cleaned = "\n".join(lines)
+    statements = [s.strip() for s in cleaned.split(";") if s.strip()]
+    assert statements, f"No SQL statements found in {sql_path}"
     with store.engine.begin() as conn:
         for stmt in statements:
             conn.execute(text(stmt))
