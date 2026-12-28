@@ -1,0 +1,80 @@
+name: PetroTwin Python 3.13 Production Regression CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  regression-py313:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: petrotwin_ci_password
+          MYSQL_DATABASE: petrotwin
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -ppetrotwin_ci_password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13.15 (production runtime alignment)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.15"
+          cache: pip
+
+      - name: Install production-pinned dependencies (no dependency verification bypass)
+        run: |
+          python --version
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[api,models,mysql,collectors,dev]" nbformat
+          python -m pip install --force-reinstall \
+            "PyYAML==6.0.3" \
+            "joblib==1.5.3" \
+            "numpy==2.5.1" \
+            "pandas==3.0.3" \
+            "scikit-learn==1.9.0" \
+            "statsmodels==0.15.0" \
+            pyarrow
+
+      - name: Run full regression suite (SQLite mode, strict verify_dependencies)
+        env:
+          PYTHONPATH: "src:."
+          PETROTWIN_USE_SQLITE: "1"
+        run: |
+          python -m pytest \
+            tests/integration/test_v2_production_w4_hotfix.py \
+            tests/unit/test_v2_rollout_readiness.py \
+            tests/unit/test_v2_tax_engine_and_sarimax.py \
+            tests/unit/test_sarimax_only_v2.py \
+            tests/unit/test_deployment_and_frontend_contract.py \
+            tests/unit/test_tax_pipeline.py \
+            tests/unit/test_wti_and_crude_oil.py \
+            tests/unit/test_tidb_live_price_serving.py \
+            tests/unit/test_model_version_compatibility.py \
+            -v
+          python -m pytest tests/unit/test_package_inference.py -k "not backup and not shap" -v
+
+      - name: Run live MySQL 8.0 / TiDB-compatible state ledger & Migration 011 test
+        env:
+          PYTHONPATH: "src:."
+          PETROTWIN_DB_HOST: "127.0.0.1"
+          PETROTWIN_DB_PORT: "3306"
+          PETROTWIN_DB_NAME: "petrotwin"
+          PETROTWIN_DB_USER: "root"
+          PETROTWIN_DB_PASSWORD: "petrotwin_ci_password"
+          PETROTWIN_DB_SSL: "false"
+        run: |
+          python -m pytest tests/integration/test_tidb_state_ledger_mysql.py -v

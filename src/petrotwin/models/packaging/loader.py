@@ -321,6 +321,10 @@ def load_model_package(
     allow_unverified: bool = False,
     expected_package_id: str | None = None,
     expected_package_version: str | None = None,
+    checkpoint_dir: Path | None = None,
+    ledger_store: object | None = None,
+    raw_dir: Path | None = None,
+    tax_policy_csv: Path | None = None,
 ) -> LoadedModelPackage:
 
     """Load a trusted package after integrity checks.
@@ -369,7 +373,14 @@ def load_model_package(
             )
         from petrotwin.models.packaging.v2_loader import load_v2_model_package
 
-        models, feature_schema, dependencies = load_v2_model_package(root, manifest)
+        models, feature_schema, dependencies = load_v2_model_package(
+            root,
+            manifest,
+            checkpoint_dir=checkpoint_dir,
+            ledger_store=ledger_store,
+            raw_dir=raw_dir,
+            tax_policy_csv=tax_policy_csv,
+        )
         return LoadedModelPackage(
             package_dir=root,
             manifest=manifest,

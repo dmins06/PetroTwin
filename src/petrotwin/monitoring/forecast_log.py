@@ -265,6 +265,22 @@ CREATE TABLE IF NOT EXISTS model_registry (
     promoted_at_utc       TEXT NOT NULL,
     notes                 TEXT
 );
+
+CREATE TABLE IF NOT EXISTS sarimax_state_ledger (
+    package_id            TEXT NOT NULL,
+    product_id            TEXT NOT NULL,
+    base_artifact_sha256  TEXT NOT NULL,
+    state_version         INTEGER NOT NULL,
+    event_key             TEXT NOT NULL,
+    effective_at_local    TEXT NOT NULL,
+    actual_price          REAL NOT NULL,
+    exog_values_json      TEXT NOT NULL,
+    applied_at_utc        TEXT NOT NULL,
+    PRIMARY KEY (package_id, product_id, base_artifact_sha256, event_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sarimax_state_ledger_lookup
+    ON sarimax_state_ledger (package_id, product_id, base_artifact_sha256, state_version);
 """
 
 _FORECAST_LOG_HARDENING_COLUMNS: tuple[tuple[str, str], ...] = (
@@ -982,3 +998,85 @@ class ForecastLogStore:
             restored = dict(prev)
             restored["role_state"] = "active"
             return restored
+
+    # --- Persistent SARIMAX W4 / E10 EW1 State Ledger ---
+
+    def load_state_ledger_events(
+        self,
+        *,
+        package_id: str,
+        product_id: str,
+        base_artifact_sha256: str,
+    ) -> list[dict[str, Any]]:
+        """Load ordered applied actual events for a versioned (package_id, product_id, sha256)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT state_version, event_key, effective_at_local, actual_price,
+                       exog_values_json, applied_at_utc
+                FROM sarimax_state_ledger
+                WHERE package_id = ?
+                  AND product_id = ?
+                  AND base_artifact_sha256 = ?
+                ORDER BY state_version ASC, effective_at_local ASC
+                """,
+                (str(package_id), str(product_id), str(base_artifact_sha256)),
+            ).fetchall()
+        events: list[dict[str, Any]] = []
+        for row in rows:
+            raw_exog = row["exog_values_json"]
+            exog = json.loads(raw_exog) if isinstance(raw_exog, str) else {}
+            events.append(
+                {
+                    "event_key": str(row["event_key"]),
+                    "effective_at_local": str(row["effective_at_local"]),
+                    "actual_price": float(row["actual_price"]),
+                    "exog_values": exog,
+                    "applied_at_utc": str(row["applied_at_utc"]),
+                }
+            )
+        return events
+
+    def save_state_ledger_events(
+        self,
+        *,
+        package_id: str,
+        product_id: str,
+        base_artifact_sha256: str,
+        events: list[dict[str, Any]],
+    ) -> None:
+        """Atomically persist the ordered event ledger (supports both append and rollback)."""
+        with self._connect() as conn:
+            conn.execute(
+                """
+                DELETE FROM sarimax_state_ledger
+                WHERE package_id = ?
+                  AND product_id = ?
+                  AND base_artifact_sha256 = ?
+                """,
+                (str(package_id), str(product_id), str(base_artifact_sha256)),
+            )
+            if events:
+                conn.executemany(
+                    """
+                    INSERT INTO sarimax_state_ledger (
+                        package_id, product_id, base_artifact_sha256, state_version,
+                        event_key, effective_at_local, actual_price, exog_values_json, applied_at_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            str(package_id),
+                            str(product_id),
+                            str(base_artifact_sha256),
+                            idx,
+                            str(ev["event_key"]),
+                            str(ev["effective_at_local"]),
+                            float(ev["actual_price"]),
+                            json.dumps(ev["exog_values"], ensure_ascii=False, sort_keys=True),
+                            str(ev.get("applied_at_utc") or _utc_now_iso()),
+                        )
+                        for idx, ev in enumerate(events, start=1)
+                    ],
+                )
+

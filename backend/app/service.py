@@ -148,6 +148,7 @@ class PetroTwinForecastService:
         self._fold_stability_cache: dict[str, Any] | None = None
         self._fold_stability_loaded: bool = False
         self._load_error: str | None = None
+        self._last_state_sync_error: str | None = None
         self._active_artifact_uri: str | None = None
         self._rollback_info: dict[str, Any] | None = None
 
@@ -371,6 +372,17 @@ class PetroTwinForecastService:
             )
         return pkg_dir
 
+    def _state_checkpoint_dir(self) -> Path:
+        return self._resolve(self.cfg["monitoring"]["db_path"]).parent / "state_checkpoints"
+
+    def _raw_data_dir(self) -> Path:
+        return self._resolve(self.cfg["data"]["raw_brent_path"]).parent
+
+    def _tax_policy_csv_path(self) -> Path:
+        return self._resolve(
+            self.cfg["data"].get("tax_policy_history_path", "data/processed/taxes/tax_policy_history.csv")
+        )
+
     def _activate_loaded_package(
         self,
         pkg_dir: Path,
@@ -385,6 +397,10 @@ class PetroTwinForecastService:
             trusted=True,
             expected_package_id=expected_package_id,
             expected_package_version=expected_package_version,
+            checkpoint_dir=self._state_checkpoint_dir(),
+            ledger_store=self.store,
+            raw_dir=self._raw_data_dir(),
+            tax_policy_csv=self._tax_policy_csv_path(),
         )
         self.inference = PackageInference(self.package)
         self._active_artifact_uri = artifact_uri
@@ -393,6 +409,122 @@ class PetroTwinForecastService:
                 pkg_dir, notes="Auto-registered default verified T35 package."
             )
         self._load_error = None
+        self.sync_model_state(raise_on_error=False)
+
+    def _collect_verified_actual_observations(self) -> dict[str, list[dict[str, Any]]]:
+        """Collect verified official actual observations aligned point-in-time for W4/EW1 replay."""
+        primary = getattr(self.package, "primary", None) if self.package is not None else None
+        if primary is None or not hasattr(primary, "market_store"):
+            return {}
+        extra_obs: list[dict[str, Any]] | None = None
+        if self._using_tidb():
+            primary.market_store.refresh_from_tidb()
+            extra_obs = self._fetch_tidb_current_domestic_observations()
+        return primary.market_store.build_verified_actual_observations(
+            extra_observations=extra_obs
+        )
+
+    def sync_model_state(
+        self,
+        *,
+        as_of_utc: datetime | None = None,
+        raise_on_error: bool = False,
+    ) -> dict[str, Any]:
+        """Deterministically replay any new verified official actuals into V2 W4/EW1 state managers."""
+        primary = getattr(self.package, "primary", None) if self.package is not None else None
+        if primary is None or not hasattr(primary, "sync_verified_actuals"):
+            return {}
+        try:
+            obs_by_product = self._collect_verified_actual_observations()
+            summary = primary.sync_verified_actuals(
+                obs_by_product,
+                as_of_utc=as_of_utc or datetime.now(UTC),
+            )
+            self._last_state_sync_error = None
+        except Exception as exc:
+            self._last_state_sync_error = f"{type(exc).__name__}: {exc}"
+            logger.error("Failed to synchronize SARIMAX W4/EW1 state: %s", self._last_state_sync_error)
+            if raise_on_error:
+                raise RuntimeError(f"Model state synchronization failed: {self._last_state_sync_error}") from exc
+            return {}
+
+        total_updated = sum(int(v.get("updated_count", 0)) for v in summary.values())
+        if total_updated > 0:
+            logger.info(
+                "Synchronized SARIMAX W4/EW1 state with %d new verified official observation(s): %s",
+                total_updated,
+                {k: v["state_version"] for k, v in summary.items()},
+            )
+        return summary
+
+    def get_model_state_diagnostics(self) -> dict[str, Any]:
+        """Return per-product W4/EW1 state freshness & MLOps monitoring metadata."""
+        loaded = self.package is not None and self.inference is not None
+        primary = getattr(self.package, "primary", None) if self.package is not None else None
+        last_sync_err = getattr(self, "_last_state_sync_error", None)
+        if not loaded or primary is None or not hasattr(primary, "get_state_diagnostics"):
+            return {
+                "package_loaded": loaded,
+                "model_package_id": self.package.package_id if self.package else None,
+                "model_package_version": self.package.package_version if self.package else None,
+                "model_state_synced": False,
+                "state_freshness_status": "not_applicable" if loaded else "unavailable",
+                "total_lag_cycles": 0,
+                "last_sync_error": last_sync_err,
+                "persistence_errors": {},
+                "products": {},
+            }
+
+        sync_err = last_sync_err
+        latest_dates: dict[str, list[str]] | None = None
+        try:
+            obs_by_product = self._collect_verified_actual_observations()
+            latest_dates = {
+                pid: [str(ev["effective_at_local"]) for ev in evs]
+                for pid, evs in obs_by_product.items()
+            }
+        except Exception as exc:  # noqa: BLE001
+            sync_err = f"{type(exc).__name__}: {exc}"
+            obs_by_product = {}
+
+        products_diag = primary.get_state_diagnostics(
+            latest_official_dates=latest_dates
+        )
+        persistence_errors = {
+            pid: d["persistence_error"]
+            for pid, d in products_diag.items()
+            if d.get("persistence_error")
+        }
+        total_lag = sum(int(d.get("state_lag_cycles", 0)) for d in products_diag.values())
+        any_uninit = any(d.get("state_freshness_status") == "uninitialized" for d in products_diag.values())
+
+        if sync_err:
+            overall_status = "sync_error"
+            all_synced = False
+        elif persistence_errors:
+            overall_status = "persistence_error"
+            all_synced = False
+        elif any_uninit or not obs_by_product:
+            overall_status = "uninitialized"
+            all_synced = False
+        elif total_lag > 0:
+            overall_status = "lagging"
+            all_synced = False
+        else:
+            overall_status = "up_to_date"
+            all_synced = bool(products_diag)
+
+        return {
+            "package_loaded": True,
+            "model_package_id": self.package.package_id,
+            "model_package_version": self.package.package_version,
+            "model_state_synced": all_synced,
+            "state_freshness_status": overall_status,
+            "total_lag_cycles": total_lag,
+            "last_sync_error": sync_err,
+            "persistence_errors": persistence_errors,
+            "products": products_diag,
+        }
 
     def load_active_package(self) -> bool:
         """Load the active verified model package into memory with SHA-256 verification and rollback."""
@@ -647,11 +779,24 @@ class PetroTwinForecastService:
             dependencies["database"] = "unavailable"
             logger.warning("Health check database ping failed: %s", type(exc).__name__)
 
+        state_diag = self.get_model_state_diagnostics()
+        state_applicable = state_diag["state_freshness_status"] not in {"not_applicable", "unavailable"}
+        state_ok = True
+        if state_applicable:
+            dependencies["model_state"] = state_diag["state_freshness_status"]
+            dependencies["state_persistence"] = "error" if state_diag["persistence_errors"] else "ok"
+            state_ok = (
+                bool(state_diag["model_state_synced"])
+                and not state_diag["last_sync_error"]
+                and not state_diag["persistence_errors"]
+            )
+
         healthy = (
             loaded
             and db_ok
             and freshness_error is None
             and not drift["registry_drift_detected"]
+            and state_ok
         )
         status = "ok" if healthy else "degraded"
         return {
@@ -676,6 +821,8 @@ class PetroTwinForecastService:
             "registry_active_package_id": drift["registry_active_package_id"],
             "registry_active_package_version": drift["registry_active_package_version"],
             "registry_drift_warning": drift["registry_drift_warning"],
+            "model_state_synced": state_diag["model_state_synced"],
+            "state_freshness_status": state_diag["state_freshness_status"],
         }
 
     def get_readiness(self) -> dict[str, Any]:
@@ -698,13 +845,36 @@ class PetroTwinForecastService:
                 data_ok = False
                 data_error = str(exc)
 
+        state_diag = self.get_model_state_diagnostics() if (loaded and db_ok) else {
+            "model_state_synced": False,
+            "state_freshness_status": "unavailable",
+            "total_lag_cycles": 0,
+            "last_sync_error": getattr(self, "_last_state_sync_error", None),
+            "persistence_errors": {},
+        }
+        state_ok = True
+        state_error: str | None = None
+        if loaded and db_ok and state_diag["state_freshness_status"] not in {"not_applicable", "unavailable"}:
+            if state_diag.get("last_sync_error"):
+                state_ok = False
+                state_error = f"Model state sync error: {state_diag['last_sync_error']}"
+            elif state_diag.get("persistence_errors"):
+                state_ok = False
+                state_error = f"Model state persistence error: {state_diag['persistence_errors']}"
+            elif not state_diag.get("model_state_synced"):
+                state_ok = False
+                state_error = (
+                    f"Model state not synced (status={state_diag['state_freshness_status']}, "
+                    f"total_lag_cycles={state_diag.get('total_lag_cycles', 0)})."
+                )
+
         drift = self._detect_registry_drift() if (loaded and db_ok) else {
             "rollback_active": self._rollback_info is not None,
             "registry_drift_detected": self._rollback_info is not None,
             "registry_drift_warning": None,
         }
 
-        ready = loaded and db_ok and data_ok
+        ready = loaded and db_ok and data_ok and state_ok
         reason: str | None = None
         if not loaded:
             reason = self._load_error or "Model package not loaded."
@@ -712,6 +882,8 @@ class PetroTwinForecastService:
             reason = db_error
         elif not data_ok:
             reason = data_error
+        elif not state_ok:
+            reason = state_error
         elif drift["registry_drift_detected"]:
             reason = drift["registry_drift_warning"]
 
@@ -726,6 +898,8 @@ class PetroTwinForecastService:
             "reason": reason,
             "rollback_active": drift["rollback_active"],
             "registry_drift_detected": drift["registry_drift_detected"],
+            "model_state_synced": state_diag.get("model_state_synced"),
+            "state_freshness_status": state_diag.get("state_freshness_status"),
         }
 
     def get_freshness(self) -> dict[str, Any]:
@@ -782,6 +956,7 @@ class PetroTwinForecastService:
         )
         return {
             "health": self.get_health(),
+            "model_state": self.get_model_state_diagnostics(),
             "registry": self.registry.get_status(),
             "freshness": freshness,
             "forecast_log_summary": monitoring["counts"],
@@ -803,6 +978,22 @@ class PetroTwinForecastService:
                 "latest_price": float(last["price_value"]),
                 "latest_effective_at_local": str(last["effective_at_local"]),
             }
+        # Overlay newer verified official prices from raw CSVs (e.g. comeco_fuel_prices.csv)
+        primary = getattr(self.package, "primary", None) if self.package is not None else None
+        if primary is not None and hasattr(primary, "market_store"):
+            raw_obs = self._collect_verified_actual_observations()
+            for pid, evs in raw_obs.items():
+                if not evs:
+                    continue
+                newest = evs[-1]
+                existing = latest.get(pid)
+                if existing is None or str(newest["effective_at_local"]) > str(existing["latest_effective_at_local"]):
+                    latest[pid] = {
+                        "product_id": pid,
+                        "unit_code": existing["unit_code"] if existing else PRODUCT_UNITS.get(pid, "VND/liter"),
+                        "latest_price": float(newest["actual_price"]),
+                        "latest_effective_at_local": str(newest["effective_at_local"]),
+                    }
         return latest
 
     def get_products_overview(self) -> dict[str, Any]:
@@ -920,6 +1111,10 @@ class PetroTwinForecastService:
                     row_payload["wti_observation_date"] = str(wti_observation_date)
             rows.append(row_payload)
         event_df = pd.DataFrame(rows)
+
+        # 0. Synchronize W4 SARIMAX / EW1 E10 state with any newly published verified official actuals
+        # (strictly actual-only, idempotent; never mutates state with What-If request overrides)
+        self.sync_model_state(raise_on_error=True)
 
         # 1. Price forecast (Scenario 1 - No BOG; core required component)
         prepared_event = self.inference.prepare_price_inputs(event_df)
@@ -1705,12 +1900,14 @@ class PetroTwinForecastService:
             actuals = pd.DataFrame(tidb_rows)
         else:
             actuals = load_official_prices(self._resolve(self.cfg["data"]["processed_dir"]))
-        return reconcile_forecasts_with_actuals(
+        result = reconcile_forecasts_with_actuals(
             self.store,
             actuals,
             tolerance_hours=tolerance_hours,
             config_path=self.config_path,
         )
+        self.sync_model_state()
+        return result
 
     def get_reconciliation_history(self, *, limit: int = 50) -> dict[str, Any]:
         """Return logged reconciliation runs ordered newest-first."""
