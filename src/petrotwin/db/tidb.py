@@ -1151,6 +1151,131 @@ class TiDBForecastLogStore:
             restored["role_state"] = "active"
             return restored
 
+    # --- Migration 011 Persistent SARIMAX W4 / E10 EW1 State Ledger ---
+
+    def ensure_state_ledger_table(self) -> None:
+        """Idempotently ensure sarimax_state_ledger exists in TiDB/MySQL."""
+        ddl = text(
+            """
+            CREATE TABLE IF NOT EXISTS sarimax_state_ledger (
+                id                      BIGINT AUTO_INCREMENT PRIMARY KEY,
+                package_id              VARCHAR(128) NOT NULL,
+                product_id              VARCHAR(64) NOT NULL,
+                base_artifact_sha256    VARCHAR(64) NOT NULL,
+                state_version           INT NOT NULL,
+                event_key               VARCHAR(255) NOT NULL,
+                effective_at_local      VARCHAR(64) NOT NULL,
+                actual_price            DOUBLE NOT NULL,
+                exog_values_json        TEXT NOT NULL,
+                applied_at_utc          VARCHAR(64) NOT NULL,
+                UNIQUE KEY uq_sarimax_state_event (package_id, product_id, base_artifact_sha256, event_key),
+                INDEX idx_sarimax_state_lookup (package_id, product_id, base_artifact_sha256, state_version)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            """
+        )
+        with self.engine.begin() as conn:
+            conn.execute(ddl)
+
+    def load_state_ledger_events(
+        self,
+        *,
+        package_id: str,
+        product_id: str,
+        base_artifact_sha256: str,
+    ) -> list[dict[str, Any]]:
+        """Load ordered applied actual events for a versioned (package_id, product_id, sha256)."""
+        self.ensure_state_ledger_table()
+        stmt = text(
+            """
+            SELECT state_version, event_key, effective_at_local, actual_price,
+                   exog_values_json, applied_at_utc
+            FROM sarimax_state_ledger
+            WHERE package_id = :package_id
+              AND product_id = :product_id
+              AND base_artifact_sha256 = :sha
+            ORDER BY state_version ASC, effective_at_local ASC
+            """
+        )
+        with self.engine.connect() as conn:
+            rows = conn.execute(
+                stmt,
+                {
+                    "package_id": str(package_id),
+                    "product_id": str(product_id),
+                    "sha": str(base_artifact_sha256),
+                },
+            ).mappings().all()
+        events: list[dict[str, Any]] = []
+        for row in rows:
+            raw_exog = row.get("exog_values_json")
+            exog = json.loads(raw_exog) if isinstance(raw_exog, str) else (raw_exog or {})
+            events.append(
+                {
+                    "event_key": str(row["event_key"]),
+                    "effective_at_local": str(row["effective_at_local"]),
+                    "actual_price": float(_normalize_scalar(row["actual_price"])),
+                    "exog_values": exog,
+                    "applied_at_utc": str(row["applied_at_utc"]),
+                }
+            )
+        return events
+
+    def save_state_ledger_events(
+        self,
+        *,
+        package_id: str,
+        product_id: str,
+        base_artifact_sha256: str,
+        events: list[dict[str, Any]],
+    ) -> None:
+        """Atomically persist the ordered event ledger (supports both append and rollback)."""
+        self.ensure_state_ledger_table()
+        with self.engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    DELETE FROM sarimax_state_ledger
+                    WHERE package_id = :package_id
+                      AND product_id = :product_id
+                      AND base_artifact_sha256 = :sha
+                    """
+                ),
+                {
+                    "package_id": str(package_id),
+                    "product_id": str(product_id),
+                    "sha": str(base_artifact_sha256),
+                },
+            )
+            if events:
+                conn.execute(
+                    text(
+                        """
+                        INSERT INTO sarimax_state_ledger (
+                            package_id, product_id, base_artifact_sha256, state_version,
+                            event_key, effective_at_local, actual_price, exog_values_json, applied_at_utc
+                        ) VALUES (
+                            :package_id, :product_id, :sha, :state_version,
+                            :event_key, :effective_at_local, :actual_price, :exog_values_json, :applied_at_utc
+                        )
+                        """
+                    ),
+                    [
+                        {
+                            "package_id": str(package_id),
+                            "product_id": str(product_id),
+                            "sha": str(base_artifact_sha256),
+                            "state_version": idx,
+                            "event_key": str(ev["event_key"]),
+                            "effective_at_local": str(ev["effective_at_local"]),
+                            "actual_price": float(ev["actual_price"]),
+                            "exog_values_json": json.dumps(ev["exog_values"], ensure_ascii=False, sort_keys=True),
+                            "applied_at_utc": str(ev.get("applied_at_utc") or datetime.now(UTC).isoformat()),
+                        }
+                        for idx, ev in enumerate(events, start=1)
+                    ],
+                )
+
+
 
 def create_forecast_log_store(
     sqlite_db_path: str | Path = "artifacts/monitoring/forecast_log.db",
