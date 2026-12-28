@@ -5,7 +5,9 @@ Supports:
 - Per-product SARIMAX V2 via SARIMAXStateManager (W4 `.append(..., refit=False)` state updates,
   S8: Brent, USD/VND, Brent-WTI spread, Brent return, Brent 7d volatility)
 - E10 RON95 Cold-Start Transfer via E10TransferStateManager (EW1 / E10-T4 provisional)
-- Point-in-Time Market Feature Resolution matching `petrotwin.unified.alignment` (zero hardcoded prices)
+- TiDB-synced Point-in-Time Market Feature Resolution matching `petrotwin.unified.alignment`
+  (strict `available_at <= forecast_cutoff` on both primary & fallback paths, zero hardcoded prices)
+- Isolated point-in-time historical state replay (zero future leakage when forecasting past cycles)
 - Rule-Based Tax Policy Engine (Method B incremental policy delta, zero double-counting, loud error handling)
 - Preserved BOG Logistic Regression & BOG Median Scenario (byte-for-byte from V1)
 """
@@ -17,7 +19,7 @@ import hashlib
 import json
 import logging
 import math
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -53,10 +55,54 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-class PointInTimeMarketFeatureStore:
-    """Point-in-time market feature resolver matching `petrotwin.unified.alignment` exactly.
+def _eia_available_at(obs_date_str: str) -> str:
+    d = date.fromisoformat(obs_date_str[:10])
+    return (d + timedelta(days=1)).isoformat() + "T21:00:00Z"
 
-    Enforces `available_at <= forecast_cutoff`:
+
+def _sbv_available_at(obs_date_str: str) -> str:
+    d = date.fromisoformat(obs_date_str[:10])
+    return d.isoformat() + "T02:30:00Z"
+
+
+def _merge_timed_series(
+    base_items: list[dict[str, Any]],
+    override_rows: list[dict[str, Any]] | None,
+    *,
+    availability_mode: str,
+) -> list[dict[str, Any]]:
+    """Merge TiDB market observations on top of CSV series, deduplicated by observation_date."""
+    by_date: dict[str, dict[str, Any]] = {
+        str(item["observation_date"]): dict(item) for item in base_items
+    }
+    if override_rows:
+        for row in override_rows:
+            d_str = str(row.get("observation_date") or "").strip()[:10]
+            val_raw = row.get("value")
+            if not d_str or val_raw is None:
+                continue
+            val = float(val_raw)
+            if not math.isfinite(val):
+                continue
+            avail = (
+                _eia_available_at(d_str)
+                if availability_mode == "eia_t_plus_1"
+                else _sbv_available_at(d_str)
+            )
+            by_date[d_str] = {
+                "observation_date": d_str,
+                "available_at": avail,
+                "value": val,
+            }
+    merged = list(by_date.values())
+    merged.sort(key=lambda x: (x["available_at"], x["observation_date"]))
+    return merged
+
+
+class PointInTimeMarketFeatureStore:
+    """Point-in-time market feature resolver synced with TiDB production & raw CSVs.
+
+    Enforces `available_at <= forecast_cutoff` on BOTH primary and fallback paths:
     - Brent / WTI (EIA/FRED): `available_at = (observation_date + 1 day) 21:00:00Z`
     - USD/VND (SBV): `available_at = observation_date 02:30:00Z`
 
@@ -68,10 +114,13 @@ class PointInTimeMarketFeatureStore:
         *,
         raw_dir: Path = DEFAULT_RAW_DIR,
         crude_daily_csv: Path = CRUDE_OIL_DAILY_CSV,
+        market_db_store: Any | None = None,
     ) -> None:
         self.raw_dir = Path(raw_dir)
         self.crude_daily_csv = Path(crude_daily_csv)
-        self._cache_sig: tuple[tuple[str, float, int], ...] | None = None
+        self._market_db_store = market_db_store
+        self._tidb_market_cache: dict[str, list[dict[str, Any]]] | None = None
+        self._cache_sig: tuple[Any, ...] | None = None
         self._brent_series: list[dict[str, Any]] = []
         self._wti_series: list[dict[str, Any]] = []
         self._fx_series: list[dict[str, Any]] = []
@@ -80,8 +129,18 @@ class PointInTimeMarketFeatureStore:
         self._fx_keys: list[str] = []
         self._brent_stats: list[dict[str, float | None]] = []
 
-    def _file_signature(self) -> tuple[tuple[str, float, int], ...]:
-        sig: list[tuple[str, float, int]] = []
+    def refresh_from_tidb(self) -> bool:
+        """Refresh Brent, WTI, and USD/VND market series from TiDB `v_current_market_observation`."""
+        if self._market_db_store is None or not hasattr(
+            self._market_db_store, "list_current_market_observations"
+        ):
+            return False
+        self._tidb_market_cache = self._market_db_store.list_current_market_observations()
+        self._cache_sig = None  # Force rebuild on next resolve
+        return True
+
+    def _file_signature(self) -> tuple[Any, ...]:
+        sig: list[Any] = []
         for fname in ("brent_crude_prices.csv", "wti_crude_prices.csv", "usd_vnd_rates.csv"):
             p = self.raw_dir / fname
             if p.is_file():
@@ -89,6 +148,13 @@ class PointInTimeMarketFeatureStore:
                 sig.append((fname, st.st_mtime, st.st_size))
             else:
                 sig.append((fname, -1.0, -1))
+        if self._tidb_market_cache is not None:
+            sig.append(
+                tuple(
+                    (k, len(v), v[-1]["observation_date"] if v else "")
+                    for k, v in sorted(self._tidb_market_cache.items())
+                )
+            )
         return tuple(sig)
 
     @staticmethod
@@ -112,6 +178,13 @@ class PointInTimeMarketFeatureStore:
         return stats
 
     def _ensure_loaded(self) -> None:
+        if (
+            self._tidb_market_cache is None
+            and self._market_db_store is not None
+            and hasattr(self._market_db_store, "list_current_market_observations")
+        ):
+            self.refresh_from_tidb()
+
         sig = self._file_signature()
         if self._cache_sig == sig:
             return
@@ -119,21 +192,33 @@ class PointInTimeMarketFeatureStore:
         wti_p = self.raw_dir / "wti_crude_prices.csv"
         fx_p = self.raw_dir / "usd_vnd_rates.csv"
 
-        self._brent_series = (
+        base_brent = (
             _load_timed_series(brent_p, price_col="price_usd_per_barrel", availability_mode="eia_t_plus_1")
             if brent_p.is_file()
             else []
         )
-        self._wti_series = (
+        base_wti = (
             _load_timed_series(wti_p, price_col="close", availability_mode="eia_t_plus_1")
             if wti_p.is_file()
             else []
         )
-        self._fx_series = (
+        base_fx = (
             _load_timed_series(fx_p, price_col="rate_vnd_per_usd", availability_mode="sbv_same_day")
             if fx_p.is_file()
             else []
         )
+
+        tidb_map = self._tidb_market_cache or {}
+        self._brent_series = _merge_timed_series(
+            base_brent, tidb_map.get("brent_dated_usd_bbl"), availability_mode="eia_t_plus_1"
+        )
+        self._wti_series = _merge_timed_series(
+            base_wti, tidb_map.get("wti_cushing_usd_bbl"), availability_mode="eia_t_plus_1"
+        )
+        self._fx_series = _merge_timed_series(
+            base_fx, tidb_map.get("usd_vnd_sbv_reference"), availability_mode="sbv_same_day"
+        )
+
         self._brent_keys = [x["available_at"] for x in self._brent_series]
         self._wti_keys = [x["available_at"] for x in self._wti_series]
         self._fx_keys = [x["available_at"] for x in self._fx_series]
@@ -162,21 +247,28 @@ class PointInTimeMarketFeatureStore:
             "brent_volatility_7d": b_st.get("brent_volatility_7d"),
         }
 
-        # Secondary fallback: processed crude_oil_daily.csv (strictly date <= cutoff_date), never hardcoded values
-        if any(result[k] is None for k in ("brent_price", "wti_price", "brent_pct_change_safe", "brent_volatility_7d")):
-            if self.crude_daily_csv.is_file():
-                cutoff_date = cutoff_utc_iso[:10]
-                last_seen: dict[str, float] = {}
-                with self.crude_daily_csv.open("r", encoding="utf-8-sig", newline="") as fh:
-                    for row in csv.DictReader(fh):
-                        d_str = (row.get("date") or "").strip()[:10]
-                        if not d_str or d_str > cutoff_date:
-                            continue
+        # Secondary fallback: processed crude_oil_daily.csv strictly enforcing available_at <= cutoff_utc_iso
+        if (
+            any(result[k] is None for k in ("brent_price", "wti_price", "brent_pct_change_safe", "brent_volatility_7d"))
+            and self.crude_daily_csv.is_file()
+        ):
+            last_seen: dict[str, float] = {}
+            with self.crude_daily_csv.open("r", encoding="utf-8-sig", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    row_date = (row.get("date") or "").strip()[:10]
+                    if not row_date:
+                        continue
+                    b_obs = (row.get("brent_observation_date") or row_date).strip()[:10]
+                    w_obs = (row.get("wti_observation_date") or row_date).strip()[:10]
+                    f_obs = (row.get("fx_observation_date") or row_date).strip()[:10]
+
+                    b_avail = _eia_available_at(b_obs)
+                    w_avail = _eia_available_at(w_obs)
+                    f_avail = _sbv_available_at(f_obs)
+
+                    if b_avail <= cutoff_utc_iso:
                         for dst, src in (
                             ("brent_price", "brent_price"),
-                            ("wti_price", "wti_price"),
-                            ("usd_vnd", "usd_vnd"),
-                            ("brent_wti_spread", "brent_wti_spread"),
                             ("brent_pct_change_safe", "brent_return"),
                             ("brent_volatility_7d", "brent_volatility_7d"),
                         ):
@@ -188,11 +280,43 @@ class PointInTimeMarketFeatureStore:
                                         last_seen[dst] = fv
                                 except ValueError:
                                     pass
-                for k, v in last_seen.items():
-                    if result.get(k) is None:
-                        result[k] = v
-                if result["brent_wti_spread"] is None and result["brent_price"] is not None and result["wti_price"] is not None:
-                    result["brent_wti_spread"] = round(result["brent_price"] - result["wti_price"], 4)
+                    if w_avail <= cutoff_utc_iso:
+                        raw_v = (row.get("wti_price") or "").strip()
+                        if raw_v:
+                            try:
+                                fv = float(raw_v)
+                                if math.isfinite(fv):
+                                    last_seen["wti_price"] = fv
+                            except ValueError:
+                                pass
+                    if b_avail <= cutoff_utc_iso and w_avail <= cutoff_utc_iso:
+                        raw_v = (row.get("brent_wti_spread") or "").strip()
+                        if raw_v:
+                            try:
+                                fv = float(raw_v)
+                                if math.isfinite(fv):
+                                    last_seen["brent_wti_spread"] = fv
+                            except ValueError:
+                                pass
+                    if f_avail <= cutoff_utc_iso:
+                        raw_v = (row.get("usd_vnd") or "").strip()
+                        if raw_v:
+                            try:
+                                fv = float(raw_v)
+                                if math.isfinite(fv):
+                                    last_seen["usd_vnd"] = fv
+                            except ValueError:
+                                pass
+
+            for k, v in last_seen.items():
+                if result.get(k) is None:
+                    result[k] = v
+            if (
+                result["brent_wti_spread"] is None
+                and result["brent_price"] is not None
+                and result["wti_price"] is not None
+            ):
+                result["brent_wti_spread"] = round(result["brent_price"] - result["wti_price"], 4)
 
         return result
 
@@ -252,8 +376,8 @@ class PointInTimeMarketFeatureStore:
                 }
             )
 
-        for pid in by_product:
-            by_product[pid].sort(key=lambda r: _parse_iso_dt(r["effective_at_local"]))
+        for evs in by_product.values():
+            evs.sort(key=lambda r: _parse_iso_dt(r["effective_at_local"]))
         return by_product
 
 
@@ -355,6 +479,59 @@ class SARIMAXV2ModelAdapter:
             diag[e10_pid] = self.e10_state_manager.get_diagnostics(state_lag_cycles=lag)
         return diag
 
+    def _build_isolated_sarimax_manager_as_of(
+        self,
+        mgr: SARIMAXStateManager,
+        *,
+        strictly_before_utc: datetime,
+    ) -> SARIMAXStateManager:
+        """Build a read-only ephemeral SARIMAXStateManager containing ONLY actuals < strictly_before_utc."""
+        with mgr._lock:
+            prior_events = [
+                dict(ev)
+                for ev in mgr._applied_events
+                if _parse_iso_dt(str(ev["effective_at_local"])) < strictly_before_utc
+            ]
+        isolated = SARIMAXStateManager(
+            mgr.bundle_path,
+            checkpoint_path=None,
+            package_id=mgr.package_id,
+            state_update_strategy=mgr.state_update_strategy,
+            training_cutoff=mgr.training_cutoff,
+            ledger_store=None,
+        )
+        if prior_events:
+            isolated._replay_events(prior_events)
+        return isolated
+
+    def _build_isolated_e10_manager_as_of(
+        self,
+        e10_mgr: E10TransferStateManager,
+        *,
+        strictly_before_utc: datetime,
+    ) -> E10TransferStateManager:
+        """Build a read-only ephemeral E10TransferStateManager containing ONLY actuals < strictly_before_utc."""
+        with e10_mgr._lock:
+            prior_events = [
+                dict(ev)
+                for ev in e10_mgr._applied_events
+                if _parse_iso_dt(str(ev["effective_at_local"])) < strictly_before_utc
+            ]
+        if not prior_events:
+            raise ValueError(
+                f"Historical E10 forecast before {strictly_before_utc.isoformat()} has no prior verified "
+                "E10 actuals; synthetic E10 history is forbidden."
+            )
+        isolated = E10TransferStateManager(
+            e10_mgr.bundle_path,
+            checkpoint_path=None,
+            package_id=e10_mgr.package_id,
+            state_update_strategy=e10_mgr.state_update_strategy,
+            ledger_store=None,
+        )
+        isolated._replay_events(prior_events)
+        return isolated
+
     def _build_live_exog_dict(
         self,
         *,
@@ -402,7 +579,15 @@ class SARIMAXV2ModelAdapter:
         }
 
     def predict(self, inputs: pd.DataFrame) -> pd.DataFrame:
-        """Read-only 1-step-ahead forecast from updated W4 / EW1 state + Method B Tax Engine."""
+        """Read-only 1-step-ahead forecast from updated W4 / EW1 state + Method B Tax Engine.
+
+        Anti-leakage guarantee:
+        - If `target_effective_at_local` is at or before a live manager's `last_observed_date`,
+          uses an isolated ephemeral state replay strictly containing actuals `< target_effective_at_local`
+          (never leaking post-cutoff observations and never mutating live state).
+        - If `target_effective_at_local` predates the model's training cutoff (`<= base_last_observed_date`),
+          explicitly raises `ValueError`.
+        """
         rows: list[dict[str, Any]] = []
         now_utc = datetime.now(UTC)
 
@@ -410,6 +595,11 @@ class SARIMAXV2ModelAdapter:
             pid = str(row["product_id"])
             eff_ts = pd.Timestamp(row["effective_at_local"])
             origin_ts = eff_ts - pd.Timedelta(seconds=1)
+            eff_utc = (
+                eff_ts.tz_convert("UTC").to_pydatetime()
+                if eff_ts.tzinfo
+                else eff_ts.to_pydatetime().replace(tzinfo=UTC)
+            )
             brent_val = float(row["brent_usd_per_barrel"])
             fx_val = float(row["usd_vnd_rate"])
             raw_wti = row.get("wti_usd_per_barrel") if hasattr(row, "get") else None
@@ -419,7 +609,6 @@ class SARIMAXV2ModelAdapter:
             if raw_cutoff is not None and pd.notna(raw_cutoff) and str(raw_cutoff).strip():
                 cutoff_dt = _parse_iso_dt(str(raw_cutoff))
             else:
-                eff_utc = eff_ts.tz_convert("UTC").to_pydatetime() if eff_ts.tzinfo else eff_ts.to_pydatetime().replace(tzinfo=UTC)
                 cutoff_dt = min(now_utc, eff_utc)
             cutoff_utc_iso = _to_utc_iso(cutoff_dt)
             cutoff_date_str = cutoff_utc_iso[:10]
@@ -440,12 +629,27 @@ class SARIMAXV2ModelAdapter:
             strategy_name: str | None = None
             pi95_low: float | None = None
             pi95_high: float | None = None
-            active_mgr: SARIMAXStateManager | E10TransferStateManager | None = None
+            isolated_replay = False
+            live_mgr: SARIMAXStateManager | E10TransferStateManager | None = None
 
             if pid in self.state_managers:
                 mgr = self.state_managers[pid]
-                active_mgr = mgr
-                fc = mgr.forecast_next(exog_values)
+                if eff_utc <= mgr._base_last_dt:
+                    raise ValueError(
+                        f"Historical forecast target {eff_ts.isoformat()} predates or equals model "
+                        f"training cutoff {mgr.base_last_observed_date} for {pid}; pre-training "
+                        "historical forecasts are rejected to prevent in-sample leakage."
+                    )
+                if _parse_iso_dt(mgr.last_observed_date) >= eff_utc:
+                    eval_mgr = self._build_isolated_sarimax_manager_as_of(
+                        mgr, strictly_before_utc=eff_utc
+                    )
+                    isolated_replay = True
+                else:
+                    eval_mgr = mgr
+                    live_mgr = mgr
+
+                fc = eval_mgr.forecast_next(exog_values)
                 baseline_yhat = float(fc["y_pred"])
                 pi95_low = float(fc["pi95_low"])
                 pi95_high = float(fc["pi95_high"])
@@ -455,13 +659,24 @@ class SARIMAXV2ModelAdapter:
                 ref_date_str = last_obs_date[:10]
 
                 if not (math.isfinite(baseline_yhat) and baseline_yhat > 0):
-                    baseline_yhat = float(mgr.last_actual_price)
+                    baseline_yhat = float(eval_mgr.last_actual_price)
                     used_fallback = True
                     fallback_reason = "non_positive_sarimax_v2_forecast"
             elif pid == "gasoline_e10_ron95_iii" and self.e10_state_manager is not None:
                 e10_mgr = self.e10_state_manager
-                active_mgr = e10_mgr
-                fc = e10_mgr.forecast_next(exog_values)
+                if (
+                    e10_mgr.last_observed_date is not None
+                    and _parse_iso_dt(e10_mgr.last_observed_date) >= eff_utc
+                ):
+                    eval_e10 = self._build_isolated_e10_manager_as_of(
+                        e10_mgr, strictly_before_utc=eff_utc
+                    )
+                    isolated_replay = True
+                else:
+                    eval_e10 = e10_mgr
+                    live_mgr = e10_mgr
+
+                fc = eval_e10.forecast_next(exog_values)
                 baseline_yhat = float(fc["y_pred"])
                 pi95_low = float(fc["pi95_low"])
                 pi95_high = float(fc["pi95_high"])
@@ -476,7 +691,7 @@ class SARIMAXV2ModelAdapter:
                     f"Product {pid!r} has no fitted SARIMAX V2 or E10 EW1 state manager in package {self.package_id}."
                 )
 
-            # Apply Method B Tax Policy Engine using the updated state's reference_date
+            # Apply Method B Tax Policy Engine using the active/isolated state's reference_date
             # and strict point-in-time as_of_date (never silently swallowing exceptions).
             t_date_str = eff_ts.date().isoformat()
             tax_delta_vnd = 0.0
@@ -508,8 +723,9 @@ class SARIMAXV2ModelAdapter:
                         f"TaxPolicyEngine failed for {pid} (ref={ref_date_str}, target={t_date_str}): {exc}"
                     ) from exc
 
-            if active_mgr is not None:
-                active_mgr.record_last_forecast_diagnostics(
+            # Only update live diagnostics when forecasting from live state (not isolated historical replay)
+            if live_mgr is not None and not isolated_replay:
+                live_mgr.record_last_forecast_diagnostics(
                     tax_reference_date=ref_date_str,
                     tax_adjustment_vnd=round(tax_delta_vnd, 2),
                     baseline_forecast_vnd=round(baseline_yhat, 2),
@@ -532,6 +748,7 @@ class SARIMAXV2ModelAdapter:
                     "state_version": state_version,
                     "last_observed_date": last_obs_date,
                     "state_update_strategy": strategy_name,
+                    "isolated_historical_replay": isolated_replay,
                     "model_version": self.model_version,
                     "used_fallback": used_fallback,
                     "fallback_reason": fallback_reason,
@@ -573,7 +790,10 @@ def load_v2_model_package(
             checkpoint_path=ckpt_path,
             package_id=package_id,
             state_update_strategy=str(pmeta.get("refit_strategy") or "W4_fixed_state_update"),
-            training_cutoff=str(pmeta.get("training_cutoff") or manifest.get("dataset", {}).get("training_cutoff_exclusive", "2026-01-01")),
+            training_cutoff=str(
+                pmeta.get("training_cutoff")
+                or manifest.get("dataset", {}).get("training_cutoff_exclusive", "2026-01-01")
+            ),
             ledger_store=ledger_store,
         )
         state_managers[prod] = mgr
@@ -593,7 +813,10 @@ def load_v2_model_package(
         )
         e10_bundle = e10_state_manager._base_bundle
 
-    market_store = PointInTimeMarketFeatureStore(raw_dir=raw_dir or DEFAULT_RAW_DIR)
+    market_store = PointInTimeMarketFeatureStore(
+        raw_dir=raw_dir or DEFAULT_RAW_DIR,
+        market_db_store=ledger_store,
+    )
     tax_engine = TaxPolicyEngine.from_csv(tax_policy_csv or DEFAULT_TAX_POLICY_CSV)
 
     primary_adapter = SARIMAXV2ModelAdapter(

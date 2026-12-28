@@ -786,6 +786,57 @@ class TiDBForecastLogStore:
             }
         return results
 
+    def list_current_market_observations(
+        self,
+        *,
+        series_ids: tuple[str, ...] = (
+            "brent_dated_usd_bbl",
+            "wti_cushing_usd_bbl",
+            "usd_vnd_sbv_reference",
+        ),
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Read-only SELECT of all observed market series rows from v_current_market_observation."""
+        if not series_ids:
+            return {}
+        placeholders = ", ".join(f":s{i}" for i in range(len(series_ids)))
+        params = {f"s{i}": str(sid) for i, sid in enumerate(series_ids)}
+        stmt = text(
+            f"""
+            SELECT series_id, observation_date, value, retrieved_at_utc
+            FROM (
+                SELECT
+                    series_id,
+                    observation_date,
+                    value,
+                    retrieved_at_utc,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY series_id, observation_date
+                        ORDER BY snapshot_id DESC
+                    ) AS rn
+                FROM v_current_market_observation
+                WHERE observation_status = 'observed'
+                  AND value IS NOT NULL
+                  AND series_id IN ({placeholders})
+            ) AS dedup
+            WHERE rn = 1
+            ORDER BY series_id ASC, observation_date ASC
+            """
+        )
+        with self.engine.connect() as conn:
+            rows = conn.execute(stmt, params).mappings().all()
+
+        out: dict[str, list[dict[str, Any]]] = {sid: [] for sid in series_ids}
+        for row in rows:
+            sid = str(row["series_id"])
+            obs_date_str = str(_normalize_scalar(row["observation_date"])).strip()[:10]
+            out.setdefault(sid, []).append(
+                {
+                    "observation_date": obs_date_str,
+                    "value": float(_normalize_scalar(row["value"])),
+                }
+            )
+        return out
+
     # --- Migration 006 Persistent MLOps (training_job, training_run, model_registry) ---
 
     def enqueue_training_job(

@@ -91,9 +91,15 @@ class SARIMAXStateManager:
         self._last_observed_date: str = self.base_last_observed_date
         self._last_actual_price: float = self.base_last_observed_price
         self._last_state_update_at: str | None = None
+        self._last_persistence_error: str | None = None
         self._last_forecast_meta: dict[str, Any] = {}
 
         self._restore_persistent_state()
+
+    @property
+    def last_persistence_error(self) -> str | None:
+        with self._lock:
+            return self._last_persistence_error
 
     @property
     def state_version(self) -> int:
@@ -142,22 +148,28 @@ class SARIMAXStateManager:
         return self.scaler.transform(np.array([row], dtype=float))
 
     def _save_checkpoint(self) -> None:
+        errors: list[str] = []
         if self.checkpoint_path is not None:
-            self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {
-                "package_id": self.package_id,
-                "product_id": self.product_id,
-                "base_artifact_sha256": self._base_sha256,
-                "state_update_strategy": self.state_update_strategy,
-                "state_version": self._state_version,
-                "last_observed_date": self._last_observed_date,
-                "last_actual_price": self._last_actual_price,
-                "updated_at_utc": datetime.now(UTC).isoformat(),
-                "applied_events": self._applied_events,
-            }
-            tmp = self.checkpoint_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            tmp.replace(self.checkpoint_path)
+            try:
+                self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+                payload = {
+                    "package_id": self.package_id,
+                    "product_id": self.product_id,
+                    "base_artifact_sha256": self._base_sha256,
+                    "state_update_strategy": self.state_update_strategy,
+                    "state_version": self._state_version,
+                    "last_observed_date": self._last_observed_date,
+                    "last_actual_price": self._last_actual_price,
+                    "updated_at_utc": datetime.now(UTC).isoformat(),
+                    "applied_events": self._applied_events,
+                }
+                tmp = self.checkpoint_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                tmp.replace(self.checkpoint_path)
+            except Exception as exc:  # noqa: BLE001
+                err_msg = f"checkpoint_write_failed({type(exc).__name__}: {exc})"
+                errors.append(err_msg)
+                logger.warning("Local checkpoint save failed for %s: %s", self.product_id, err_msg)
 
         if self._ledger_store is not None and hasattr(self._ledger_store, "save_state_ledger_events"):
             try:
@@ -168,12 +180,15 @@ class SARIMAXStateManager:
                     events=self._applied_events,
                 )
             except Exception as exc:  # noqa: BLE001
+                err_msg = f"ledger_write_failed({type(exc).__name__}: {exc})"
+                errors.append(err_msg)
                 logger.warning(
                     "Persistent state ledger save failed for %s (%s: %s); local checkpoint retained.",
                     self.product_id,
                     type(exc).__name__,
                     exc,
                 )
+        self._last_persistence_error = "; ".join(errors) if errors else None
 
     def _replay_events(self, events: list[dict[str, Any]]) -> None:
         """Deterministically rebuild Kalman state from frozen base bundle + ordered actuals."""
@@ -458,7 +473,9 @@ class SARIMAXStateManager:
         """Return MLOps monitoring metadata for this product's W4 state."""
         with self._lock:
             lag = max(0, int(state_lag_cycles))
-            if lag == 0 and self._state_version > 0:
+            if self._last_persistence_error:
+                freshness_status = "persistence_error"
+            elif lag == 0 and self._state_version > 0:
                 freshness_status = "up_to_date"
             elif lag == 0 and self._state_version == 0:
                 freshness_status = "at_training_cutoff"
@@ -481,6 +498,7 @@ class SARIMAXStateManager:
                 "baseline_forecast_vnd": self._last_forecast_meta.get("baseline_forecast_vnd"),
                 "final_forecast_vnd": self._last_forecast_meta.get("final_forecast_vnd"),
                 "state_freshness_status": freshness_status,
+                "persistence_error": self._last_persistence_error,
             }
 
 
@@ -534,9 +552,15 @@ class E10TransferStateManager:
         self._last_actual_price: float | None = None
         self._last_exog_values: dict[str, float | None] | None = None
         self._last_state_update_at: str | None = None
+        self._last_persistence_error: str | None = None
         self._last_forecast_meta: dict[str, Any] = {}
 
         self._restore_persistent_state()
+
+    @property
+    def last_persistence_error(self) -> str | None:
+        with self._lock:
+            return self._last_persistence_error
 
     @property
     def state_version(self) -> int:
@@ -576,23 +600,29 @@ class E10TransferStateManager:
         return self.scaler.transform(np.array([row], dtype=float))
 
     def _save_checkpoint(self) -> None:
+        errors: list[str] = []
         if self.checkpoint_path is not None:
-            self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {
-                "package_id": self.package_id,
-                "product_id": self.product_id,
-                "base_artifact_sha256": self._base_sha256,
-                "state_update_strategy": self.state_update_strategy,
-                "provisional": self.provisional,
-                "state_version": self._state_version,
-                "last_observed_date": self._last_observed_date,
-                "last_actual_price": self._last_actual_price,
-                "updated_at_utc": datetime.now(UTC).isoformat(),
-                "applied_events": self._applied_events,
-            }
-            tmp = self.checkpoint_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            tmp.replace(self.checkpoint_path)
+            try:
+                self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+                payload = {
+                    "package_id": self.package_id,
+                    "product_id": self.product_id,
+                    "base_artifact_sha256": self._base_sha256,
+                    "state_update_strategy": self.state_update_strategy,
+                    "provisional": self.provisional,
+                    "state_version": self._state_version,
+                    "last_observed_date": self._last_observed_date,
+                    "last_actual_price": self._last_actual_price,
+                    "updated_at_utc": datetime.now(UTC).isoformat(),
+                    "applied_events": self._applied_events,
+                }
+                tmp = self.checkpoint_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                tmp.replace(self.checkpoint_path)
+            except Exception as exc:  # noqa: BLE001
+                err_msg = f"checkpoint_write_failed({type(exc).__name__}: {exc})"
+                errors.append(err_msg)
+                logger.warning("Local checkpoint save failed for %s: %s", self.product_id, err_msg)
 
         if self._ledger_store is not None and hasattr(self._ledger_store, "save_state_ledger_events"):
             try:
@@ -603,12 +633,15 @@ class E10TransferStateManager:
                     events=self._applied_events,
                 )
             except Exception as exc:  # noqa: BLE001
+                err_msg = f"ledger_write_failed({type(exc).__name__}: {exc})"
+                errors.append(err_msg)
                 logger.warning(
                     "Persistent state ledger save failed for %s (%s: %s).",
                     self.product_id,
                     type(exc).__name__,
                     exc,
                 )
+        self._last_persistence_error = "; ".join(errors) if errors else None
 
     def _replay_events(self, events: list[dict[str, Any]]) -> None:
         ordered = sorted(events, key=lambda e: _parse_iso_dt(str(e["effective_at_local"])))
@@ -842,7 +875,9 @@ class E10TransferStateManager:
     def get_diagnostics(self, *, state_lag_cycles: int = 0) -> dict[str, Any]:
         with self._lock:
             lag = max(0, int(state_lag_cycles))
-            if self._last_observed_date is None:
+            if self._last_persistence_error:
+                freshness_status = "persistence_error"
+            elif self._last_observed_date is None:
                 freshness_status = "uninitialized"
             elif lag == 0:
                 freshness_status = "up_to_date"
@@ -865,5 +900,6 @@ class E10TransferStateManager:
                 "baseline_forecast_vnd": self._last_forecast_meta.get("baseline_forecast_vnd"),
                 "final_forecast_vnd": self._last_forecast_meta.get("final_forecast_vnd"),
                 "state_freshness_status": freshness_status,
+                "persistence_error": self._last_persistence_error,
                 "provisional": self.provisional,
             }
