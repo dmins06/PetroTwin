@@ -901,150 +901,247 @@ export function PetroTwinWorkspace() {
                           )}
                         </div>
 
-                        <dl className="mt-4 space-y-3 text-xs">
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">Brent Crude</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                                {effectiveBrent !== null
-                                  ? `${effectiveBrent.toFixed(2)} USD/bbl`
-                                  : t.noData}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {parsedBrentOverride !== null && baseBrent !== null
-                                  ? locale === "en"
-                                    ? `Simulated (base ${baseBrent.toFixed(2)})`
-                                    : `Giả lập (gốc ${baseBrent.toFixed(2)})`
-                                  : (productsData?.latest_market.brent_observation_date ?? "—")}
-                              </div>
-                            </dd>
-                          </div>
+                        {(() => {
+                          const baseWti =
+                            spotlightCrude?.wti_spot !== null &&
+                            spotlightCrude?.wti_spot !== undefined
+                              ? spotlightCrude.wti_spot
+                              : null;
+                          const parsedWti = wtiOverride.trim()
+                            ? Number(wtiOverride.trim())
+                            : null;
+                          const validWtiOverride =
+                            parsedWti !== null && Number.isFinite(parsedWti) && parsedWti > 0
+                              ? parsedWti
+                              : null;
+                          const effectiveWti = validWtiOverride ?? baseWti;
+                          const wtiShock =
+                            baseWti !== null && validWtiOverride !== null
+                              ? Math.round(validWtiOverride - baseWti)
+                              : 0;
+                          const liveSpread =
+                            effectiveBrent !== null && effectiveWti !== null
+                              ? effectiveBrent - effectiveWti
+                              : spotlightCrude?.brent_wti_spread ?? null;
+                          const spreadSimulated =
+                            parsedBrentOverride !== null || validWtiOverride !== null;
+                          const hasBogProb =
+                            activeForecast?.bog_probability?.p_spend !== null &&
+                            activeForecast?.bog_probability?.p_spend !== undefined;
 
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">WTI Crude (Spot)</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                                {spotlightCrude?.wti_spot !== null && spotlightCrude?.wti_spot !== undefined
-                                  ? `${spotlightCrude.wti_spot.toFixed(2)} USD/bbl`
-                                  : t.noData}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {spotlightCrude?.wti_date ?? "—"}
-                                {spotlightCrude?.brent_wti_spread !== null &&
-                                spotlightCrude?.brent_wti_spread !== undefined
-                                  ? ` · Spread ${spotlightCrude.brent_wti_spread >= 0 ? "+" : ""}${spotlightCrude.brent_wti_spread.toFixed(2)}`
-                                  : ""}
-                              </div>
-                            </dd>
-                          </div>
+                          return (
+                            <>
+                              <dl className="mt-4 space-y-3 text-xs">
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">Brent Crude</dt>
+                                  <dd className="text-right">
+                                    <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                                      {effectiveBrent !== null
+                                        ? `${effectiveBrent.toFixed(2)} USD/bbl`
+                                        : t.noData}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      {parsedBrentOverride !== null && baseBrent !== null
+                                        ? locale === "en"
+                                          ? `Simulated (base ${baseBrent.toFixed(2)})`
+                                          : `Giả lập (gốc ${baseBrent.toFixed(2)})`
+                                        : (productsData?.latest_market.brent_observation_date ?? "—")}
+                                    </div>
+                                  </dd>
+                                </div>
 
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">
-                              {locale === "en" ? "Taxes (4 types)" : "Thuế hiện hành (4 loại)"}
-                            </dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-[11px] font-semibold text-slate-900 dark:text-white">
-                                {spotlightTax
-                                  ? `VAT ${spotlightTax.vat} · EPT ${spotlightTax.ept}`
-                                  : t.noData}
-                              </div>
-                              <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                                {spotlightTax
-                                  ? `SCT ${spotlightTax.sct} · NK ${spotlightTax.imp}`
-                                  : "—"}
-                              </div>
-                            </dd>
-                          </div>
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">WTI Crude (Spot)</dt>
+                                  <dd className="text-right">
+                                    <div className="font-mono text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                      {effectiveWti !== null
+                                        ? `${effectiveWti.toFixed(2)} USD/bbl`
+                                        : t.noData}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      {validWtiOverride !== null && baseWti !== null
+                                        ? locale === "en"
+                                          ? `Simulated (base ${baseWti.toFixed(2)})`
+                                          : `Giả lập (gốc ${baseWti.toFixed(2)})`
+                                        : (spotlightCrude?.wti_date ?? "—")}
+                                      {liveSpread !== null
+                                        ? ` · Spread ${liveSpread >= 0 ? "+" : ""}${liveSpread.toFixed(2)}${
+                                            spreadSimulated
+                                              ? locale === "en"
+                                                ? " (sim)"
+                                                : " (giả lập)"
+                                              : ""
+                                          }`
+                                        : ""}
+                                    </div>
+                                  </dd>
+                                </div>
 
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">USD / VND</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                                {effectiveFx !== null
-                                  ? `${Math.round(effectiveFx).toLocaleString(numberLocale)} VND`
-                                  : t.noData}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {parsedFxOverride !== null && baseFx !== null
-                                  ? locale === "en"
-                                    ? `Simulated (base ${Math.round(baseFx).toLocaleString(numberLocale)})`
-                                    : `Giả lập (gốc ${Math.round(baseFx).toLocaleString(numberLocale)})`
-                                  : (productsData?.latest_market.fx_observation_date ?? "—")}
-                              </div>
-                            </dd>
-                          </div>
+                                <div className="space-y-1.5 border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">
+                                    {locale === "en" ? "Active Taxes (4 types)" : "Thuế hiện hành (4 loại)"}
+                                  </dt>
+                                  <dd className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">VAT: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.vat ?? "—"}
+                                      </span>
+                                    </div>
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">EPT: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.ept ?? "—"}
+                                      </span>
+                                    </div>
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">SCT: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.sct ?? "—"}
+                                      </span>
+                                    </div>
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">NK: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.imp ?? "—"}
+                                      </span>
+                                    </div>
+                                  </dd>
+                                </div>
 
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">{t.bogProbability}</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                                {activeForecast ? formatPct(activeForecast.bog_probability.p_spend) : "—"}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {activeForecast?.bog_probability.predicted_label ?? "N/A"}
-                              </div>
-                            </dd>
-                          </div>
-                        </dl>
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">USD / VND</dt>
+                                  <dd className="text-right">
+                                    <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                                      {effectiveFx !== null
+                                        ? `${Math.round(effectiveFx).toLocaleString(numberLocale)} VND`
+                                        : t.noData}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      {parsedFxOverride !== null && baseFx !== null
+                                        ? locale === "en"
+                                          ? `Simulated (base ${Math.round(baseFx).toLocaleString(numberLocale)})`
+                                          : `Giả lập (gốc ${Math.round(baseFx).toLocaleString(numberLocale)})`
+                                        : (productsData?.latest_market.fx_observation_date ?? "—")}
+                                    </div>
+                                  </dd>
+                                </div>
 
-                        {/* Interactive Liquid Glass What-If Sliders */}
-                        <div className="mt-4 space-y-3.5 pt-1">
-                          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            {locale === "en" ? "What-If Shock Simulator" : "Giả lập cú sốc What-If"}
-                          </div>
-                          <RangeSlider
-                            label={locale === "en" ? "Brent shock (USD/bbl)" : "Biến động Brent (USD/bbl)"}
-                            value={brentShock}
-                            onChange={(val) => {
-                              if (baseBrent !== null) {
-                                setBrentOverride(val === 0 ? "" : (baseBrent + val).toFixed(2));
-                              }
-                            }}
-                            min={-15}
-                            max={15}
-                            step={1}
-                            color="#0284c7"
-                            size="sm"
-                            theme={theme}
-                            showValue
-                          />
-                          <RangeSlider
-                            label={locale === "en" ? "USD/VND shock (VND)" : "Biến động USD/VND"}
-                            value={fxShock}
-                            onChange={(val) => {
-                              if (baseFx !== null) {
-                                setFxOverride(val === 0 ? "" : String(Math.round(baseFx + val)));
-                              }
-                            }}
-                            min={-1000}
-                            max={1000}
-                            step={100}
-                            color="#10b981"
-                            size="sm"
-                            theme={theme}
-                            showValue
-                          />
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">
+                                    {hasBogProb
+                                      ? t.bogProbability
+                                      : locale === "en"
+                                        ? "Forecast Engine (V2)"
+                                        : "Mô hình dự báo (V2)"}
+                                  </dt>
+                                  <dd className="text-right">
+                                    {hasBogProb && activeForecast ? (
+                                      <>
+                                        <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                                          {formatPct(activeForecast.bog_probability.p_spend)}
+                                        </div>
+                                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                          {activeForecast.bog_probability.predicted_label ?? "—"}
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <div className="font-mono text-sm font-semibold text-sky-600 dark:text-sky-400">
+                                          {health?.primary_model_version ?? "SARIMAX V2"}
+                                        </div>
+                                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                          {isSimulatedResult
+                                            ? locale === "en"
+                                              ? "What-If mode"
+                                              : "Đang giả lập"
+                                            : locale === "en"
+                                              ? "Tax Engine V2 · Rule-based"
+                                              : "Tax Engine V2 · Sẵn sàng"}
+                                        </div>
+                                      </>
+                                    )}
+                                  </dd>
+                                </div>
+                              </dl>
 
-                          <div className="flex items-center gap-2 pt-1">
-                            <GlassButton
-                              material="clear"
-                              size="sm"
-                              icon={<RotateCcw className="size-3.5" />}
-                              iconPosition="start"
-                              onClick={() => void resetSimulation()}
-                            >
-                              {t.resetInputs}
-                            </GlassButton>
-                            <GlassButton
-                              material="tinted"
-                              size="sm"
-                              className="flex-1 bg-sky-600 text-white"
-                              onClick={() => void runLiveForecast()}
-                            >
-                              {forecasting ? t.running : t.runForecast}
-                            </GlassButton>
-                          </div>
-                        </div>
+                              {/* Interactive Liquid Glass What-If Sliders */}
+                              <div className="mt-4 space-y-3.5 pt-1">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  {locale === "en" ? "What-If Shock Simulator" : "Giả lập cú sốc What-If"}
+                                </div>
+                                <RangeSlider
+                                  label={locale === "en" ? "Brent shock (USD/bbl)" : "Biến động Brent (USD/bbl)"}
+                                  value={brentShock}
+                                  onChange={(val) => {
+                                    if (baseBrent !== null) {
+                                      setBrentOverride(val === 0 ? "" : (baseBrent + val).toFixed(2));
+                                    }
+                                  }}
+                                  min={-15}
+                                  max={15}
+                                  step={1}
+                                  color="#0284c7"
+                                  size="sm"
+                                  theme={theme}
+                                  showValue
+                                />
+                                {baseWti !== null && (
+                                  <RangeSlider
+                                    label={locale === "en" ? "WTI shock (USD/bbl)" : "Biến động WTI (USD/bbl)"}
+                                    value={wtiShock}
+                                    onChange={(val) => {
+                                      setWtiOverride(val === 0 ? "" : (baseWti + val).toFixed(2));
+                                    }}
+                                    min={-15}
+                                    max={15}
+                                    step={1}
+                                    color="#059669"
+                                    size="sm"
+                                    theme={theme}
+                                    showValue
+                                  />
+                                )}
+                                <RangeSlider
+                                  label={locale === "en" ? "USD/VND shock (VND)" : "Biến động USD/VND"}
+                                  value={fxShock}
+                                  onChange={(val) => {
+                                    if (baseFx !== null) {
+                                      setFxOverride(val === 0 ? "" : String(Math.round(baseFx + val)));
+                                    }
+                                  }}
+                                  min={-1000}
+                                  max={1000}
+                                  step={100}
+                                  color="#10b981"
+                                  size="sm"
+                                  theme={theme}
+                                  showValue
+                                />
+
+                                <div className="flex items-center gap-2 pt-1">
+                                  <GlassButton
+                                    material="clear"
+                                    size="sm"
+                                    icon={<RotateCcw className="size-3.5" />}
+                                    iconPosition="start"
+                                    onClick={() => void resetSimulation()}
+                                  >
+                                    {t.resetInputs}
+                                  </GlassButton>
+                                  <GlassButton
+                                    material="tinted"
+                                    size="sm"
+                                    className="flex-1 bg-sky-600 text-white"
+                                    onClick={() => void runLiveForecast()}
+                                  >
+                                    {forecasting ? t.running : t.runForecast}
+                                  </GlassButton>
+                                </div>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </GlassCard>
 
                       <div className="glass-panel rounded-2xl p-4">
