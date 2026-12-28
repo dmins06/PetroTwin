@@ -436,6 +436,126 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         )
         return result.to_dict()
 
+    def _load_backtest_rows(request: Request) -> list[dict[str, Any]]:
+        root = _repo_root(request)
+        oof_path = root / "reports/t31/selected_oof_predictions.csv"
+        v2_path = root / "reports/v2_sarimax/window_optimization/forecast_predictions.csv"
+        key = (
+            str(oof_path),
+            oof_path.stat().st_mtime_ns if oof_path.is_file() else 0,
+            str(v2_path),
+            v2_path.stat().st_mtime_ns if v2_path.is_file() else 0,
+        )
+        if _tax_cache.get("backtest_key") == key and _tax_cache.get("backtest_rows") is not None:
+            return _tax_cache["backtest_rows"]
+
+        rows: list[dict[str, Any]] = []
+        if oof_path.is_file():
+            with oof_path.open("r", encoding="utf-8-sig", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    if r.get("model_name") != "sarimax" or r.get("mode") != "expanding":
+                        continue
+                    try:
+                        y_pred = float(r["y_pred"])
+                        y_true = float(r["y_true"])
+                    except (KeyError, ValueError, TypeError):
+                        continue
+                    eff = str(r.get("effective_at_local") or "").strip()
+                    origin = str(r.get("forecast_origin_local") or eff).strip()
+                    pid = str(r.get("product_id") or "").strip()
+                    abs_err = abs(y_pred - y_true)
+                    rows.append({
+                        "forecast_id": f"oof_{pid}_{eff[:10]}",
+                        "batch_id": f"t31_{r.get('fold_id', 'oof')}",
+                        "forecasted_at_utc": origin.replace(" ", "T"),
+                        "target_effective_at_local": eff.replace(" ", "T"),
+                        "product_id": pid,
+                        "unit_code": str(r.get("unit_code") or "VND/liter"),
+                        "horizon": int(float(r.get("horizon") or 1)),
+                        "model_version": str(r.get("model_version") or "sarimax-t31-oof"),
+                        "model_role": "backtest_oof",
+                        "trigger_source": "training_oof_validation",
+                        "latest_domestic_price": float(r["y_prev"]) if (r.get("y_prev") or "").strip() else None,
+                        "scenario_no_bog": round(y_pred, 2),
+                        "scenario_with_bog": None,
+                        "assumed_bog_amount": None,
+                        "bog_probability": None,
+                        "actual_price": round(y_true, 2),
+                        "abs_error": round(abs_err, 2),
+                        "status": "backtest_oof",
+                    })
+
+        if v2_path.is_file():
+            with v2_path.open("r", encoding="utf-8-sig", newline="") as fh:
+                for r in csv.DictReader(fh):
+                    try:
+                        y_pred = float(r.get("opt_tax_pred") or r.get("w4_tax_pred") or r.get("opt_pred") or "")
+                        y_true = float(r["y_true"])
+                    except (KeyError, ValueError, TypeError):
+                        continue
+                    t_date = str(r.get("target_date") or "").strip()[:10]
+                    pid = str(r.get("product_id") or "").strip()
+                    abs_err = abs(y_pred - y_true)
+                    rows.append({
+                        "forecast_id": f"v2_{pid}_{t_date}",
+                        "batch_id": f"v2_{r.get('selected_strategy', 'w4')}",
+                        "forecasted_at_utc": f"{t_date}T14:59:59+07:00",
+                        "target_effective_at_local": f"{t_date}T15:00:00+07:00",
+                        "product_id": pid,
+                        "unit_code": "VND/kg" if pid == "fuel_oil_35s" else "VND/liter",
+                        "horizon": 1,
+                        "model_version": f"sarimax-v2-{r.get('selected_strategy', 'W4')}",
+                        "model_role": "backtest_2026",
+                        "trigger_source": "v2_retrospective_2026",
+                        "latest_domestic_price": float(r["y_prev"]) if (r.get("y_prev") or "").strip() else None,
+                        "scenario_no_bog": round(y_pred, 2),
+                        "scenario_with_bog": None,
+                        "assumed_bog_amount": None,
+                        "bog_probability": None,
+                        "actual_price": round(y_true, 2),
+                        "abs_error": round(abs_err, 2),
+                        "status": "backtest_2026",
+                    })
+
+        rows.sort(key=lambda x: x["target_effective_at_local"])
+        _tax_cache["backtest_rows"] = rows
+        _tax_cache["backtest_key"] = key
+        return rows
+
+    @app.get("/api/v1/forecasts/backtest", tags=["Forecast"])
+    def get_backtest_forecasts(
+        request: Request,
+        product_id: str | None = Query(default=None, description="Optional product_id filter"),
+    ) -> dict[str, Any]:
+        all_rows = _load_backtest_rows(request)
+        rows = [r for r in all_rows if product_id is None or r["product_id"] == product_id]
+        n = len(rows)
+        if n > 0:
+            errs = [r["scenario_no_bog"] - r["actual_price"] for r in rows if r["actual_price"] is not None]
+            abs_errs = [abs(e) for e in errs]
+            sq_errs = [e * e for e in errs]
+            pct_errs = [
+                abs(r["scenario_no_bog"] - r["actual_price"]) / r["actual_price"] * 100.0
+                for r in rows
+                if r["actual_price"] and r["actual_price"] > 0
+            ]
+            mae = round(sum(abs_errs) / len(abs_errs), 2) if abs_errs else None
+            rmse = round((sum(sq_errs) / len(sq_errs)) ** 0.5, 2) if sq_errs else None
+            mape = round(sum(pct_errs) / len(pct_errs), 2) if pct_errs else None
+        else:
+            mae = rmse = mape = None
+        return {
+            "product_id": product_id,
+            "count": n,
+            "summary": {
+                "count": n,
+                "mae": mae,
+                "rmse": rmse,
+                "mape": mape,
+            },
+            "rows": rows,
+        }
+
     return app
 
 

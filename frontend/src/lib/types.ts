@@ -400,3 +400,15 @@ export interface ModelStateDiagnosticsResponse {
   products: Record<string, ProductModelState>;
   diagnostics_cached_at_utc?: string | null;
 }
+
+export interface BacktestForecastsResponse {
+  product_id: string | null;
+  count: number;
+  summary: {
+    count: number;
+    mae: number | null;
+    rmse: number | null;
+    mape: number | null;
+  };
+  rows: LoggedForecastRow[];
+}

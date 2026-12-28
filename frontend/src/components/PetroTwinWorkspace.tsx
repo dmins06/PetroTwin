@@ -233,7 +233,9 @@ export function PetroTwinWorkspace() {
     };
   }, [selectedProduct, locale]);
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
-  const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending">("all");
+  const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending" | "backtest">("all");
+  const [includeBacktest, setIncludeBacktest] = useState<boolean>(true);
+  const [backtestRows, setBacktestRows] = useState<LoggedForecastRow[]>([]);
   const [historyData, setHistoryData] = useState<ForecastHistoryResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MonitoringMetricsResponse | null>(null);
   const [reconcileHistory, setReconcileHistory] = useState<ReconciliationHistoryResponse | null>(
@@ -278,13 +280,27 @@ export function PetroTwinWorkspace() {
   }, []);
 
   const loadProductHistory = useCallback(async (pid: string) => {
-    try {
-      const hist = await petroTwinApi.getForecastHistory(pid, 1000, 2000);
-      setHistoryData(hist);
-    } catch {
+    const [histRes, btRes] = await Promise.allSettled([
+      petroTwinApi.getForecastHistory(pid, 1000, 2000),
+      petroTwinApi.getBacktestForecasts(pid),
+    ]);
+    if (histRes.status === "fulfilled") {
+      setHistoryData(histRes.value);
+    } else {
       setHistoryData(null);
     }
+    if (btRes.status === "fulfilled") {
+      setBacktestRows(btRes.value.rows ?? []);
+    } else {
+      setBacktestRows([]);
+    }
   }, []);
+
+  const combinedForecasts = useMemo(() => {
+    const liveRows = historyData?.continuous_forecasts ?? [];
+    if (!includeBacktest) return liveRows;
+    return [...backtestRows, ...liveRows];
+  }, [historyData, backtestRows, includeBacktest]);
 
   const baseBrent = productsData?.latest_market.brent_usd_per_barrel ?? null;
   const baseFx = productsData?.latest_market.usd_vnd_rate ?? null;
@@ -863,7 +879,7 @@ export function PetroTwinWorkspace() {
                     <div className="xl:col-span-8">
                       <PriceChart
                         official={historyData?.official_actuals ?? []}
-                        forecasts={historyData?.continuous_forecasts ?? []}
+                        forecasts={combinedForecasts}
                         liveForecast={activeForecast}
                         liveForecastedAtUtc={forecastBatch?.forecasted_at_utc ?? null}
                         productId={selectedProduct}
@@ -1451,7 +1467,7 @@ export function PetroTwinWorkspace() {
                     onSelectProduct={setSelectedProduct}
                     productsData={productsData}
                     official={historyData?.official_actuals ?? []}
-                    forecasts={historyData?.continuous_forecasts ?? []}
+                    forecasts={combinedForecasts}
                     activeForecast={activeForecast}
                     forecastBatch={forecastBatch}
                     unitCode={selectedUnit}
@@ -1727,7 +1743,7 @@ export function PetroTwinWorkspace() {
                 <section className="space-y-4">
                   <PriceChart
                     official={historyData?.official_actuals ?? []}
-                    forecasts={historyData?.continuous_forecasts ?? []}
+                    forecasts={combinedForecasts}
                     liveForecast={activeForecast}
                     liveForecastedAtUtc={forecastBatch?.forecasted_at_utc ?? null}
                     productId={selectedProduct}
@@ -1737,9 +1753,13 @@ export function PetroTwinWorkspace() {
                     theme={theme}
                   />
                   {(() => {
-                    const allRows = historyData?.continuous_forecasts ?? [];
-                    const reconciledRows = allRows.filter((r) => r.status.toLowerCase().includes("reconcil"));
-                    const pendingRows = allRows.filter((r) => !r.status.toLowerCase().includes("reconcil"));
+                    const allRows = combinedForecasts;
+                    const isBacktest = (r: LoggedForecastRow) => r.status.startsWith("backtest_");
+                    const isReconciledRow = (r: LoggedForecastRow) =>
+                      r.status.toLowerCase().includes("reconcil") || r.actual_price !== null;
+                    const backtestOnlyRows = allRows.filter(isBacktest);
+                    const reconciledRows = allRows.filter(isReconciledRow);
+                    const pendingRows = allRows.filter((r) => !isReconciledRow(r));
                     const absErrors = reconciledRows
                       .map((r) =>
                         typeof r.abs_error === "number" && Number.isFinite(r.abs_error)
@@ -1758,7 +1778,9 @@ export function PetroTwinWorkspace() {
                         ? reconciledRows
                         : historyFilter === "pending"
                           ? pendingRows
-                          : allRows;
+                          : historyFilter === "backtest"
+                            ? backtestOnlyRows
+                            : allRows;
 
                     return (
                       <div className="space-y-4">
@@ -1767,10 +1789,10 @@ export function PetroTwinWorkspace() {
                           <MetricCard
                             label={locale === "en" ? "Total Forecasts" : "Tổng bản ghi dự đoán"}
                             value={String(allRows.length)}
-                            sublabel={getProductLabel(selectedProduct, locale)}
+                            sublabel={`${getProductLabel(selectedProduct, locale)} · OOF/2026: ${backtestRows.length}`}
                           />
                           <MetricCard
-                            label={locale === "en" ? "Reconciled" : "Đã đối soát thực tế"}
+                            label={locale === "en" ? "With Actual Price" : "Có giá thực tế đối chiếu"}
                             value={String(reconciledRows.length)}
                             sublabel={
                               allRows.length > 0
@@ -1792,17 +1814,31 @@ export function PetroTwinWorkspace() {
 
                         <div className="glass-panel rounded-2xl p-5">
                           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
-                            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
-                              {locale === "en"
-                                ? `FORECAST_LOG (${visibleRows.length}/${allRows.length}) — CLICK TO INSPECT`
-                                : `LỊCH SỬ DỰ ĐOÁN (${visibleRows.length}/${allRows.length} BẢN GHI) — CHỌN ĐỂ NGHIỆM THU`}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                                {locale === "en"
+                                  ? `FORECAST_LOG (${visibleRows.length}/${allRows.length})`
+                                  : `LỊCH SỬ DỰ ĐOÁN (${visibleRows.length}/${allRows.length})`}
+                              </span>
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[10px] text-slate-600 dark:text-zinc-300">
+                                <input
+                                  type="checkbox"
+                                  checked={includeBacktest}
+                                  onChange={(e) => setIncludeBacktest(e.target.checked)}
+                                  className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                                />
+                                {locale === "en"
+                                  ? `Show Train/Val (OOF + 2026: ${backtestRows.length})`
+                                  : `Hiện dự đoán khi train (OOF + 2026: ${backtestRows.length})`}
+                              </label>
+                            </div>
                             <div className="flex flex-wrap items-center gap-2">
                               <div className="flex items-center gap-1">
                                 {(
                                   [
                                     ["all", locale === "en" ? "All" : "Tất cả"],
-                                    ["reconciled", locale === "en" ? "Reconciled" : "Đã đối soát"],
+                                    ["backtest", "OOF / 2026"],
+                                    ["reconciled", locale === "en" ? "Matched" : "Có đối chiếu"],
                                     ["pending", locale === "en" ? "Pending" : "Chờ đối soát"],
                                   ] as const
                                 ).map(([key, label]) => (
@@ -1883,6 +1919,8 @@ export function PetroTwinWorkspace() {
                                           ? Math.abs(signedDiff)
                                           : null;
                                     const isReconciled = row.status.toLowerCase().includes("reconcil");
+                                    const isBacktestOof = row.status === "backtest_oof";
+                                    const isBacktest2026 = row.status === "backtest_2026";
                                     return (
                                       <tr
                                         key={row.forecast_id}
@@ -1929,10 +1967,18 @@ export function PetroTwinWorkspace() {
                                             className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${
                                               isReconciled
                                                 ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                                : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                                : isBacktest2026
+                                                  ? "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                                                  : isBacktestOof
+                                                    ? "border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                                                    : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                                             }`}
                                           >
-                                            {row.status}
+                                            {isBacktestOof
+                                              ? "OOF 24–25"
+                                              : isBacktest2026
+                                                ? "V2 2026"
+                                                : row.status}
                                           </span>
                                         </td>
                                         <td className="py-2 text-right">

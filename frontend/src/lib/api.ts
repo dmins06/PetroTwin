@@ -1,4 +1,5 @@
 import type {
+  BacktestForecastsResponse,
   CrudeOilMarketResponse,
   ForecastHistoryResponse,
   ForecastRequest,
@@ -227,4 +228,8 @@ export const petroTwinApi = {
     }),
   getModelState: () =>
     requestJson<ModelStateDiagnosticsResponse>("/api/v1/monitoring/model-state"),
+  getBacktestForecasts: (productId?: string) => {
+    const query = productId ? `?product_id=${encodeURIComponent(productId)}` : "";
+    return requestJson<BacktestForecastsResponse>(`/api/v1/forecasts/backtest${query}`);
+  },
 };
