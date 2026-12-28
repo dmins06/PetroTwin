@@ -1,0 +1,422 @@
+{
+  "by_product": {
+    "diesel_0001s_v": {
+      "conformal_coverage": {
+        "pi80_coverage_pct": 80.39,
+        "pi80_n": 51,
+        "pi90_coverage_pct": 90.2,
+        "pi90_n": 51
+      },
+      "fixed_5050": {
+        "directional_accuracy": 78.57,
+        "lag0_corr": 0.5806,
+        "lag1_corr": 0.3606,
+        "mae": 1298.84,
+        "mape": 4.24,
+        "n": 56,
+        "rmse": 2046.28,
+        "turning_point_accuracy": 68.42
+      },
+      "naive": {
+        "directional_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null,
+        "mae": 1608.39,
+        "mape": 5.27,
+        "n": 56,
+        "rmse": 2512.6,
+        "turning_point_accuracy": 0.0
+      },
+      "sarimax_v2": {
+        "directional_accuracy": 67.86,
+        "lag0_corr": 0.3579,
+        "lag1_corr": 0.3323,
+        "mae": 1373.97,
+        "mape": 4.44,
+        "n": 56,
+        "rmse": 2342.32,
+        "turning_point_accuracy": 47.37
+      },
+      "unified_v2_v31": {
+        "directional_accuracy": 76.79,
+        "lag0_corr": 0.5902,
+        "lag1_corr": 0.374,
+        "mae": 1318.46,
+        "mape": 4.35,
+        "n": 56,
+        "rmse": 2039.98,
+        "turning_point_accuracy": 68.42
+      },
+      "v3_direct_adaptive": {
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.6005,
+        "lag1_corr": 0.3301,
+        "mae": 1351.14,
+        "mape": 4.51,
+        "n": 56,
+        "rmse": 2095.03,
+        "turning_point_accuracy": 68.42
+      }
+    },
+    "diesel_005s_ii": {
+      "conformal_coverage": {
+        "pi80_coverage_pct": 80.39,
+        "pi80_n": 51,
+        "pi90_coverage_pct": 90.2,
+        "pi90_n": 51
+      },
+      "fixed_5050": {
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.5834,
+        "lag1_corr": 0.4593,
+        "mae": 1324.8,
+        "mape": 4.46,
+        "n": 56,
+        "rmse": 2084.89,
+        "turning_point_accuracy": 63.16
+      },
+      "naive": {
+        "directional_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null,
+        "mae": 1642.14,
+        "mape": 5.59,
+        "n": 56,
+        "rmse": 2570.64,
+        "turning_point_accuracy": 0.0
+      },
+      "sarimax_v2": {
+        "directional_accuracy": 67.86,
+        "lag0_corr": 0.3923,
+        "lag1_corr": 0.55,
+        "mae": 1427.13,
+        "mape": 4.78,
+        "n": 56,
+        "rmse": 2359.51,
+        "turning_point_accuracy": 42.11
+      },
+      "unified_v2_v31": {
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.5845,
+        "lag1_corr": 0.447,
+        "mae": 1358.93,
+        "mape": 4.64,
+        "n": 56,
+        "rmse": 2104.8,
+        "turning_point_accuracy": 63.16
+      },
+      "v3_direct_adaptive": {
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.5969,
+        "lag1_corr": 0.352,
+        "mae": 1373.72,
+        "mape": 4.74,
+        "n": 56,
+        "rmse": 2154.36,
+        "turning_point_accuracy": 68.42
+      }
+    },
+    "gasoline_e10_ron95_iii": {
+      "conformal_coverage": {
+        "pi80_coverage_pct": 74.07,
+        "pi80_n": 54,
+        "pi90_coverage_pct": 81.48,
+        "pi90_n": 54
+      },
+      "fixed_5050": {
+        "directional_accuracy": 69.49,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772,
+        "mae": 934.61,
+        "mape": 4.02,
+        "n": 59,
+        "rmse": 1299.63,
+        "turning_point_accuracy": 64.52
+      },
+      "naive": {
+        "directional_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null,
+        "mae": 1110.0,
+        "mape": 4.69,
+        "n": 59,
+        "rmse": 1592.14,
+        "turning_point_accuracy": 0.0
+      },
+      "sarimax_v2": {
+        "directional_accuracy": 69.49,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772,
+        "mae": 934.61,
+        "mape": 4.02,
+        "n": 59,
+        "rmse": 1299.63,
+        "turning_point_accuracy": 64.52
+      },
+      "unified_v2_v31": {
+        "directional_accuracy": 69.49,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772,
+        "mae": 934.61,
+        "mape": 4.02,
+        "n": 59,
+        "rmse": 1299.63,
+        "turning_point_accuracy": 64.52
+      },
+      "v3_direct_adaptive": {
+        "directional_accuracy": 69.49,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772,
+        "mae": 934.61,
+        "mape": 4.02,
+        "n": 59,
+        "rmse": 1299.63,
+        "turning_point_accuracy": 64.52
+      }
+    },
+    "gasoline_e5_ron92_ii": {
+      "conformal_coverage": {
+        "pi80_coverage_pct": 80.39,
+        "pi80_n": 51,
+        "pi90_coverage_pct": 84.31,
+        "pi90_n": 51
+      },
+      "fixed_5050": {
+        "directional_accuracy": 80.36,
+        "lag0_corr": 0.6079,
+        "lag1_corr": 0.2164,
+        "mae": 848.18,
+        "mape": 3.72,
+        "n": 56,
+        "rmse": 1188.57,
+        "turning_point_accuracy": 84.0
+      },
+      "naive": {
+        "directional_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null,
+        "mae": 1074.82,
+        "mape": 4.68,
+        "n": 56,
+        "rmse": 1496.5,
+        "turning_point_accuracy": 0.0
+      },
+      "sarimax_v2": {
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.4827,
+        "lag1_corr": 0.2535,
+        "mae": 888.26,
+        "mape": 3.86,
+        "n": 56,
+        "rmse": 1312.72,
+        "turning_point_accuracy": 80.0
+      },
+      "unified_v2_v31": {
+        "directional_accuracy": 78.57,
+        "lag0_corr": 0.6163,
+        "lag1_corr": 0.2247,
+        "mae": 838.29,
+        "mape": 3.7,
+        "n": 56,
+        "rmse": 1178.14,
+        "turning_point_accuracy": 84.0
+      },
+      "v3_direct_adaptive": {
+        "directional_accuracy": 75.0,
+        "lag0_corr": 0.6205,
+        "lag1_corr": 0.1595,
+        "mae": 833.83,
+        "mape": 3.7,
+        "n": 56,
+        "rmse": 1181.45,
+        "turning_point_accuracy": 80.0
+      }
+    },
+    "gasoline_ron95_iii": {
+      "conformal_coverage": {
+        "pi80_coverage_pct": 57.14,
+        "pi80_n": 21,
+        "pi90_coverage_pct": 61.9,
+        "pi90_n": 21
+      },
+      "fixed_5050": {
+        "directional_accuracy": 76.92,
+        "lag0_corr": 0.6241,
+        "lag1_corr": 0.0726,
+        "mae": 1189.62,
+        "mape": 4.63,
+        "n": 26,
+        "rmse": 1541.3,
+        "turning_point_accuracy": 71.43
+      },
+      "naive": {
+        "directional_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null,
+        "mae": 1350.77,
+        "mape": 5.15,
+        "n": 26,
+        "rmse": 1979.12,
+        "turning_point_accuracy": 0.0
+      },
+      "sarimax_v2": {
+        "directional_accuracy": 73.08,
+        "lag0_corr": 0.4155,
+        "lag1_corr": 0.1803,
+        "mae": 1186.17,
+        "mape": 4.53,
+        "n": 26,
+        "rmse": 1768.47,
+        "turning_point_accuracy": 71.43
+      },
+      "unified_v2_v31": {
+        "directional_accuracy": 76.92,
+        "lag0_corr": 0.6404,
+        "lag1_corr": 0.085,
+        "mae": 1178.93,
+        "mape": 4.62,
+        "n": 26,
+        "rmse": 1500.42,
+        "turning_point_accuracy": 71.43
+      },
+      "v3_direct_adaptive": {
+        "directional_accuracy": 73.08,
+        "lag0_corr": 0.6436,
+        "lag1_corr": 0.0013,
+        "mae": 1193.06,
+        "mape": 4.74,
+        "n": 26,
+        "rmse": 1518.24,
+        "turning_point_accuracy": 78.57
+      }
+    },
+    "kerosene_ko": {
+      "conformal_coverage": {
+        "pi80_coverage_pct": 20.0,
+        "pi80_n": 5,
+        "pi90_coverage_pct": 60.0,
+        "pi90_n": 5
+      },
+      "fixed_5050": {
+        "directional_accuracy": 90.0,
+        "lag0_corr": 0.7854,
+        "lag1_corr": 0.9917,
+        "mae": 1154.85,
+        "mape": 4.27,
+        "n": 10,
+        "rmse": 2374.23,
+        "turning_point_accuracy": 100.0
+      },
+      "naive": {
+        "directional_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null,
+        "mae": 1768.0,
+        "mape": 6.2,
+        "n": 10,
+        "rmse": 3521.51,
+        "turning_point_accuracy": 0.0
+      },
+      "sarimax_v2": {
+        "directional_accuracy": 90.0,
+        "lag0_corr": 0.9398,
+        "lag1_corr": 0.9087,
+        "mae": 1399.97,
+        "mape": 4.99,
+        "n": 10,
+        "rmse": 2738.92,
+        "turning_point_accuracy": 100.0
+      },
+      "unified_v2_v31": {
+        "directional_accuracy": 90.0,
+        "lag0_corr": 0.7547,
+        "lag1_corr": 0.9914,
+        "mae": 1009.1,
+        "mape": 3.88,
+        "n": 10,
+        "rmse": 2244.09,
+        "turning_point_accuracy": 100.0
+      },
+      "v3_direct_adaptive": {
+        "directional_accuracy": 70.0,
+        "lag0_corr": 0.7135,
+        "lag1_corr": 0.9846,
+        "mae": 972.75,
+        "mape": 3.89,
+        "n": 10,
+        "rmse": 2328.17,
+        "turning_point_accuracy": 100.0
+      }
+    }
+  },
+  "crack_spread_active": false,
+  "generated_at_utc": "2026-12-28T19:40:24Z",
+  "leakage_safe": true,
+  "model_name": "PetroTwin Unified Adaptive (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI)",
+  "notes": [
+    "All features strictly use market observations dated < target_date.",
+    "Dynamic weighting rule (zero 2026 tuning): w_v3=0.50 (<5% |ΔBrent|), 0.65 (5-10%), 0.80 (>=10%).",
+    "E10 RON95-III uses 50/50 spread-pooling with E5 RON92-II ex-ante Δŷ + past 12-cycle spread drift.",
+    "Conformal PI80/PI90 intervals use empirical quantiles of strictly past residuals (last 40 cycles, min n=5).",
+    "Refined-product crack spreads (RB=F/HO=F): NOT FOUND locally (run collectors/refined_products.py)."
+  ],
+  "overall": {
+    "conformal_coverage": {
+      "pi80_coverage_pct": 75.98,
+      "pi80_n": 179,
+      "pi90_coverage_pct": 84.36,
+      "pi90_n": 179
+    },
+    "fixed_5050": {
+      "directional_accuracy": 78.43,
+      "lag0_corr": 0.6102,
+      "lag1_corr": 0.3931,
+      "mae": 1161.27,
+      "mape": 4.21,
+      "n": 204,
+      "rmse": 1819.22,
+      "turning_point_accuracy": 74.07
+    },
+    "naive": {
+      "directional_accuracy": 0.0,
+      "lag0_corr": null,
+      "lag1_corr": null,
+      "mae": 1446.18,
+      "mape": 5.22,
+      "n": 204,
+      "rmse": 2295.41,
+      "turning_point_accuracy": 0.0
+    },
+    "sarimax_v2": {
+      "directional_accuracy": 71.57,
+      "lag0_corr": 0.4273,
+      "lag1_corr": 0.409,
+      "mae": 1232.57,
+      "mape": 4.42,
+      "n": 204,
+      "rmse": 2067.3,
+      "turning_point_accuracy": 62.96
+    },
+    "unified_v2_v31": {
+      "directional_accuracy": 77.45,
+      "lag0_corr": 0.6143,
+      "lag1_corr": 0.4005,
+      "mae": 1164.81,
+      "mape": 4.26,
+      "n": 204,
+      "rmse": 1809.23,
+      "turning_point_accuracy": 74.07
+    },
+    "v3_direct_adaptive": {
+      "directional_accuracy": 74.51,
+      "lag0_corr": 0.6184,
+      "lag1_corr": 0.334,
+      "mae": 1176.63,
+      "mape": 4.35,
+      "n": 204,
+      "rmse": 1849.75,
+      "turning_point_accuracy": 75.31
+    }
+  },
+  "schema_version": "petrotwin-unified-benchmark-v2"
+}

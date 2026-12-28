@@ -1,0 +1,432 @@
+{
+  "features": [
+    "intercept",
+    "brent_cycle_pct",
+    "brent_momentum_pct",
+    "fx_cycle_pct"
+  ],
+  "generated_at_utc": "2026-12-28T19:40:24Z",
+  "package_id": "petrotwin-unified-v3.2",
+  "package_version": "3.2.0",
+  "products": {
+    "diesel_0001s_v": {
+      "calm_regime": {
+        "beta": [
+          -112.674111,
+          134.646224,
+          15.942052,
+          16.650312
+        ],
+        "decay": 0.97,
+        "ridge_lambda": 25.0,
+        "window": 104
+      },
+      "conformal_residual_pool": {
+        "pi80_half_width_vnd": 1323.37,
+        "pi90_half_width_vnd": 2363.79,
+        "recent_abs_residuals_vnd": [
+          3302.06,
+          2363.79,
+          8302.85,
+          3947.4,
+          3485.16,
+          1239.15,
+          1196.54,
+          2301.27,
+          163.47,
+          1213.95,
+          770.92,
+          787.68,
+          1199.76,
+          216.94,
+          397.98,
+          402.12,
+          575.81,
+          560.73,
+          932.67,
+          480.55,
+          296.52,
+          1107.54,
+          970.74,
+          422.12,
+          1446.92,
+          986.14,
+          1323.37,
+          879.69,
+          1838.61,
+          113.94,
+          982.1,
+          403.83,
+          242.1,
+          329.36,
+          234.91,
+          649.56,
+          1169.6,
+          583.95,
+          511.75,
+          362.72
+        ],
+        "window_size": 40
+      },
+      "last_observed_date": "2026-12-24",
+      "last_observed_price_vnd": 24450.0,
+      "product_id": "diesel_0001s_v",
+      "shock_regime": {
+        "beta": [
+          -333.178445,
+          75.082597,
+          9.551198,
+          5.074384
+        ],
+        "decay": 0.9,
+        "ridge_lambda": 15.0,
+        "window": 36
+      },
+      "training_samples_total": 126,
+      "uses_crack_spread": false
+    },
+    "diesel_005s_ii": {
+      "calm_regime": {
+        "beta": [
+          -138.890537,
+          140.542065,
+          15.135519,
+          18.186235
+        ],
+        "decay": 0.97,
+        "ridge_lambda": 25.0,
+        "window": 104
+      },
+      "conformal_residual_pool": {
+        "pi80_half_width_vnd": 1536.61,
+        "pi90_half_width_vnd": 2999.1,
+        "recent_abs_residuals_vnd": [
+          2999.1,
+          3087.29,
+          8840.24,
+          4361.15,
+          3431.56,
+          1407.26,
+          1196.65,
+          2466.31,
+          172.6,
+          1160.43,
+          840.89,
+          775.36,
+          626.79,
+          195.63,
+          446.44,
+          348.15,
+          664.39,
+          460.3,
+          1072.22,
+          154.5,
+          356.61,
+          1112.21,
+          606.69,
+          441.01,
+          1536.61,
+          982.28,
+          1706.39,
+          861.63,
+          1904.45,
+          459.67,
+          1351.02,
+          162.21,
+          161.91,
+          661.45,
+          395.34,
+          1075.38,
+          1085.38,
+          578.01,
+          207.06,
+          385.98
+        ],
+        "window_size": 40
+      },
+      "last_observed_date": "2026-12-24",
+      "last_observed_price_vnd": 22350.0,
+      "product_id": "diesel_005s_ii",
+      "shock_regime": {
+        "beta": [
+          -363.00679,
+          81.046061,
+          7.261877,
+          6.069199
+        ],
+        "decay": 0.9,
+        "ridge_lambda": 15.0,
+        "window": 36
+      },
+      "training_samples_total": 317,
+      "uses_crack_spread": false
+    },
+    "gasoline_e10_ron95_iii": {
+      "calm_regime": {
+        "beta": [
+          -111.864477,
+          92.397454,
+          52.59131,
+          10.157083
+        ],
+        "decay": 0.97,
+        "ridge_lambda": 25.0,
+        "window": 81
+      },
+      "conformal_residual_pool": {
+        "pi80_half_width_vnd": 1241.83,
+        "pi90_half_width_vnd": 1828.64,
+        "recent_abs_residuals_vnd": [
+          1240.84,
+          714.78,
+          1828.64,
+          2567.56,
+          786.9,
+          1390.66,
+          908.79,
+          1049.24,
+          141.02,
+          536.18,
+          170.51,
+          524.93,
+          469.7,
+          2388.32,
+          562.9,
+          973.1,
+          481.16,
+          67.6,
+          979.55,
+          389.96,
+          3.79,
+          265.87,
+          191.07,
+          835.02,
+          324.12,
+          122.49,
+          1885.17,
+          207.37,
+          70.72,
+          1427.22,
+          1265.1,
+          388.1,
+          3459.49,
+          1104.76,
+          466.27,
+          29.43,
+          1241.83,
+          625.63,
+          487.7,
+          114.35
+        ],
+        "window_size": 40
+      },
+      "last_observed_date": "2026-12-24",
+      "last_observed_price_vnd": 18630.0,
+      "product_id": "gasoline_e10_ron95_iii",
+      "shock_regime": {
+        "beta": [
+          -161.494642,
+          68.198023,
+          81.472607,
+          0.296736
+        ],
+        "decay": 0.9,
+        "ridge_lambda": 25.0,
+        "window": 36
+      },
+      "spread_pooling": {
+        "anchor_product_id": "gasoline_e5_ron92_ii",
+        "blend_weight_pooled": 0.5,
+        "drift_window": 12,
+        "spread_drift_vnd": 9.17
+      },
+      "training_samples_total": 81,
+      "uses_crack_spread": false
+    },
+    "gasoline_e5_ron92_ii": {
+      "calm_regime": {
+        "beta": [
+          -118.907843,
+          94.741068,
+          51.705874,
+          7.611241
+        ],
+        "decay": 0.97,
+        "ridge_lambda": 25.0,
+        "window": 104
+      },
+      "conformal_residual_pool": {
+        "pi80_half_width_vnd": 1298.54,
+        "pi90_half_width_vnd": 1731.84,
+        "recent_abs_residuals_vnd": [
+          1246.82,
+          1383.04,
+          1752.05,
+          1731.84,
+          1806.97,
+          340.22,
+          1310.0,
+          225.91,
+          531.05,
+          180.61,
+          773.07,
+          190.32,
+          468.81,
+          259.73,
+          901.85,
+          736.08,
+          343.48,
+          204.78,
+          1257.05,
+          452.83,
+          710.92,
+          425.53,
+          14.61,
+          594.57,
+          46.66,
+          285.16,
+          2077.05,
+          196.14,
+          171.59,
+          667.21,
+          1298.54,
+          563.28,
+          4068.15,
+          761.39,
+          724.39,
+          117.51,
+          1303.3,
+          430.47,
+          642.5,
+          260.34
+        ],
+        "window_size": 40
+      },
+      "last_observed_date": "2026-12-24",
+      "last_observed_price_vnd": 17900.0,
+      "product_id": "gasoline_e5_ron92_ii",
+      "shock_regime": {
+        "beta": [
+          -166.096881,
+          70.740036,
+          92.87795,
+          -3.131821
+        ],
+        "decay": 0.9,
+        "ridge_lambda": 15.0,
+        "window": 36
+      },
+      "training_samples_total": 317,
+      "uses_crack_spread": false
+    },
+    "gasoline_ron95_iii": {
+      "calm_regime": {
+        "beta": [
+          -89.529558,
+          145.409502,
+          50.790462,
+          13.756752
+        ],
+        "decay": 0.97,
+        "ridge_lambda": 25.0,
+        "window": 104
+      },
+      "conformal_residual_pool": {
+        "pi80_half_width_vnd": 2192.4,
+        "pi90_half_width_vnd": 2326.57,
+        "recent_abs_residuals_vnd": [
+          210.59,
+          261.98,
+          138.02,
+          93.03,
+          98.29,
+          317.06,
+          72.15,
+          871.73,
+          2028.08,
+          2071.27,
+          2326.57,
+          1015.58,
+          2272.31,
+          2773.52,
+          2989.94,
+          1034.93,
+          1431.39,
+          1213.91,
+          2192.4,
+          2052.59,
+          2282.05,
+          384.77,
+          872.81,
+          680.66,
+          808.97,
+          157.49
+        ],
+        "window_size": 26
+      },
+      "last_observed_date": "2026-05-28",
+      "last_observed_price_vnd": 24150.0,
+      "product_id": "gasoline_ron95_iii",
+      "shock_regime": {
+        "beta": [
+          -54.99398,
+          135.644026,
+          41.338439,
+          8.440422
+        ],
+        "decay": 0.9,
+        "ridge_lambda": 15.0,
+        "window": 36
+      },
+      "training_samples_total": 286,
+      "uses_crack_spread": false
+    },
+    "kerosene_ko": {
+      "calm_regime": {
+        "beta": [
+          144.790458,
+          186.698148,
+          153.452584,
+          10.292009
+        ],
+        "decay": 0.97,
+        "ridge_lambda": 25.0,
+        "window": 104
+      },
+      "conformal_residual_pool": {
+        "pi80_half_width_vnd": 631.77,
+        "pi90_half_width_vnd": 1754.63,
+        "recent_abs_residuals_vnd": [
+          15.02,
+          292.33,
+          185.33,
+          77.39,
+          34.35,
+          0.13,
+          267.57,
+          631.77,
+          6832.47,
+          1754.63
+        ],
+        "window_size": 10
+      },
+      "last_observed_date": "2026-03-07",
+      "last_observed_price_vnd": 35090.0,
+      "product_id": "kerosene_ko",
+      "shock_regime": {
+        "beta": [
+          125.498309,
+          157.147881,
+          280.88118,
+          0.354142
+        ],
+        "decay": 0.9,
+        "ridge_lambda": 15.0,
+        "window": 36
+      },
+      "training_samples_total": 268,
+      "uses_crack_spread": false
+    }
+  },
+  "schema_version": "petrotwin-unified-weights-v1"
+}

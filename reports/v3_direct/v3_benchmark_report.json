@@ -1,6 +1,6 @@
 {
   "schema_version": "petrotwin-unified-benchmark-v2",
-  "generated_at_utc": "2026-12-28T19:21:16Z",
+  "generated_at_utc": "2026-12-28T19:40:24Z",
   "model_name": "PetroTwin Unified Adaptive (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI)",
   "leakage_safe": true,
   "crack_spread_active": false,

@@ -1,0 +1,16 @@
+{
+  "base_v2_package_id": "petrotwin-v2-sarimax-candidate",
+  "components": [
+    "sarimax-v2 (W4_fixed_state_update + Tax Policy Engine V2)",
+    "v3.1-direct-dy-adaptive (Regime-Aware Ridge + Intra-Cycle Features)",
+    "e10-spread-pooling (50% standalone + 50% E5 ex-ante Δŷ + drift)",
+    "conformal-pi (empirical PI80 / PI90 residual quantile)"
+  ],
+  "crack_spread_active": false,
+  "created_at_utc": "2026-12-28T19:40:24Z",
+  "leakage_safe": true,
+  "model_family": "unified_adaptive_ensemble",
+  "package_id": "petrotwin-unified-v3.2",
+  "package_version": "3.2.0",
+  "reproducibility_command": "python3 src/petrotwin/models/package_unified.py"
+}
