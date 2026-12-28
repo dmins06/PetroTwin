@@ -182,6 +182,8 @@ class HealthResponse(BaseModel):
     registry_active_package_id: str | None = None
     registry_active_package_version: str | None = None
     registry_drift_warning: str | None = None
+    model_state_synced: bool | None = None
+    state_freshness_status: str | None = None
 
 
 class ReadyResponse(BaseModel):
