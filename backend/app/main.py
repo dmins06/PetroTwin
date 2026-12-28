@@ -240,8 +240,11 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         return _get_service(request).get_monitoring_metrics(product_id=product_id)
 
     @app.get("/api/v1/monitoring/model-state", tags=["Monitoring"])
-    def monitoring_model_state(request: Request) -> dict[str, Any]:
-        return _get_service(request).get_model_state_diagnostics()
+    def monitoring_model_state(
+        request: Request,
+        refresh: bool = Query(default=False),
+    ) -> dict[str, Any]:
+        return _get_service(request).get_model_state_diagnostics(refresh=refresh)
 
     @app.post("/api/v1/monitoring/reconcile", tags=["Monitoring"])
     def reconcile_actuals(

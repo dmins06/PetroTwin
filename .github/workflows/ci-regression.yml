@@ -55,6 +55,7 @@ jobs:
           PETROTWIN_USE_SQLITE: "1"
         run: |
           python -m pytest \
+            tests/integration/test_healthcheck_performance_regression.py \
             tests/integration/test_v2_production_w4_hotfix.py \
             tests/unit/test_v2_rollout_readiness.py \
             tests/unit/test_v2_tax_engine_and_sarimax.py \

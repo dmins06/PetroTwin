@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import inspect
 import json
 import logging
+import os
 import sqlite3
+import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -48,6 +52,17 @@ from petrotwin.monitoring.reconciler import (
 )
 
 logger = logging.getLogger("petrotwin.backend.service")
+
+_T = TypeVar("_T")
+
+DEFAULT_HEALTH_CHECK_TIMEOUT_SECONDS = 2.0
+MAX_HEALTH_CHECK_TIMEOUT_SECONDS = 4.5
+DEFAULT_HEALTH_METADATA_CACHE_TTL_SECONDS = 30.0
+
+_HEALTH_PROBE_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
+    max_workers=4,
+    thread_name_prefix="petrotwin-health",
+)
 
 DISCLAIMER_TEXT = (
     "PetroTwin is an educational and research project. Forecasts are conditional estimates "
@@ -151,6 +166,13 @@ class PetroTwinForecastService:
         self._last_state_sync_error: str | None = None
         self._active_artifact_uri: str | None = None
         self._rollback_info: dict[str, Any] | None = None
+        self._state_diag_lock = threading.RLock()
+        self._cached_official_dates: dict[str, list[str]] | None = None
+        self._cached_state_diagnostics: dict[str, Any] | None = None
+        self._cached_state_diagnostics_at_utc: str | None = None
+        self._health_freshness_cache: tuple[float, dict[str, Any]] | None = None
+        self._health_registry_cache: tuple[float, dict[str, Any] | None] | None = None
+        self._health_market_cache: tuple[float, dict[str, dict[str, Any]]] | None = None
 
         if auto_load:
             self.load_active_package()
@@ -383,6 +405,128 @@ class PetroTwinForecastService:
             self.cfg["data"].get("tax_policy_history_path", "data/processed/taxes/tax_policy_history.csv")
         )
 
+    def _health_probe_timeout_seconds(self) -> float:
+        raw = os.environ.get("PETROTWIN_HEALTH_CHECK_TIMEOUT_SECONDS", "").strip()
+        if raw:
+            try:
+                val = float(raw)
+                return max(0.05, min(val, MAX_HEALTH_CHECK_TIMEOUT_SECONDS))
+            except ValueError:
+                pass
+        return DEFAULT_HEALTH_CHECK_TIMEOUT_SECONDS
+
+    def _health_metadata_cache_ttl_seconds(self) -> float:
+        raw = os.environ.get("PETROTWIN_HEALTH_METADATA_CACHE_TTL_SECONDS", "").strip()
+        if raw:
+            try:
+                return max(0.0, float(raw))
+            except ValueError:
+                pass
+        return DEFAULT_HEALTH_METADATA_CACHE_TTL_SECONDS
+
+    def _run_health_probe(
+        self,
+        name: str,
+        fn: Callable[[], _T],
+        *,
+        timeout_seconds: float | None = None,
+    ) -> _T:
+        """Run a lightweight health/readiness check with a strict bounded timeout."""
+        timeout = (
+            self._health_probe_timeout_seconds()
+            if timeout_seconds is None
+            else max(0.05, min(float(timeout_seconds), MAX_HEALTH_CHECK_TIMEOUT_SECONDS))
+        )
+        future = _HEALTH_PROBE_EXECUTOR.submit(fn)
+        try:
+            return future.result(timeout=timeout)
+        except concurrent.futures.TimeoutError as exc:
+            future.cancel()
+            raise TimeoutError(f"Health probe '{name}' timed out after {timeout:.2f}s") from exc
+
+    def _invalidate_health_metadata_caches(self) -> None:
+        lock = getattr(self, "_state_diag_lock", None)
+        if lock is not None:
+            with lock:
+                self._health_freshness_cache = None
+                self._health_registry_cache = None
+                self._health_market_cache = None
+        else:
+            self._health_freshness_cache = None
+            self._health_registry_cache = None
+            self._health_market_cache = None
+
+    def _warm_health_metadata_caches(self) -> None:
+        """Best-effort warmup of lightweight health metadata right after startup/sync."""
+        try:
+            freshness = self._run_health_probe("startup_freshness", self.get_freshness)
+            lock = getattr(self, "_state_diag_lock", None)
+            now_mono = time.monotonic()
+            if lock is not None:
+                with lock:
+                    self._health_freshness_cache = (now_mono, freshness)
+            else:
+                self._health_freshness_cache = (now_mono, freshness)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Startup freshness cache warmup skipped: %s: %s", type(exc).__name__, exc)
+
+        if self._using_tidb():
+            try:
+                market_obs = self._run_health_probe(
+                    "startup_market_observations",
+                    self._fetch_tidb_latest_market_observations,
+                )
+                lock = getattr(self, "_state_diag_lock", None)
+                now_mono = time.monotonic()
+                if lock is not None:
+                    with lock:
+                        self._health_market_cache = (now_mono, market_obs)
+                else:
+                    self._health_market_cache = (now_mono, market_obs)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Startup market cache warmup skipped: %s: %s", type(exc).__name__, exc)
+
+        try:
+            self._detect_registry_drift(use_cache=True, bounded_timeout=True)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Startup registry cache warmup skipped: %s: %s", type(exc).__name__, exc)
+
+    def _get_cached_health_freshness(self) -> dict[str, Any]:
+        """Return TTL-cached successful freshness metadata, or fetch with bounded timeout."""
+        ttl = self._health_metadata_cache_ttl_seconds()
+        now_mono = time.monotonic()
+        cached = getattr(self, "_health_freshness_cache", None)
+        if ttl > 0 and cached is not None:
+            cached_at, payload = cached
+            if (now_mono - cached_at) <= ttl:
+                return payload
+        freshness = self._run_health_probe("data_freshness", self.get_freshness)
+        lock = getattr(self, "_state_diag_lock", None)
+        if lock is not None:
+            with lock:
+                self._health_freshness_cache = (time.monotonic(), freshness)
+        else:
+            self._health_freshness_cache = (time.monotonic(), freshness)
+        return freshness
+
+    def _get_cached_health_market_observations(self) -> dict[str, dict[str, Any]]:
+        """Return TTL-cached successful latest TiDB market observations, or fetch with bounded timeout."""
+        ttl = self._health_metadata_cache_ttl_seconds()
+        now_mono = time.monotonic()
+        cached = getattr(self, "_health_market_cache", None)
+        if ttl > 0 and cached is not None:
+            cached_at, payload = cached
+            if (now_mono - cached_at) <= ttl:
+                return payload
+        obs = self._run_health_probe("market_observations", self._fetch_tidb_latest_market_observations)
+        lock = getattr(self, "_state_diag_lock", None)
+        if lock is not None:
+            with lock:
+                self._health_market_cache = (time.monotonic(), obs)
+        else:
+            self._health_market_cache = (time.monotonic(), obs)
+        return obs
+
     def _activate_loaded_package(
         self,
         pkg_dir: Path,
@@ -409,7 +553,12 @@ class PetroTwinForecastService:
                 pkg_dir, notes="Auto-registered default verified T35 package."
             )
         self._load_error = None
+        self._cached_official_dates = None
+        self._cached_state_diagnostics = None
+        self._cached_state_diagnostics_at_utc = None
+        self._invalidate_health_metadata_caches()
         self.sync_model_state(raise_on_error=False)
+        self._warm_health_metadata_caches()
 
     def _collect_verified_actual_observations(self) -> dict[str, list[dict[str, Any]]]:
         """Collect verified official actual observations aligned point-in-time for W4/EW1 replay."""
@@ -424,44 +573,15 @@ class PetroTwinForecastService:
             extra_observations=extra_obs
         )
 
-    def sync_model_state(
+    def _build_state_diagnostics(
         self,
         *,
-        as_of_utc: datetime | None = None,
-        raise_on_error: bool = False,
+        latest_dates: dict[str, list[str]] | None,
+        sync_err: str | None,
     ) -> dict[str, Any]:
-        """Deterministically replay any new verified official actuals into V2 W4/EW1 state managers."""
-        primary = getattr(self.package, "primary", None) if self.package is not None else None
-        if primary is None or not hasattr(primary, "sync_verified_actuals"):
-            return {}
-        try:
-            obs_by_product = self._collect_verified_actual_observations()
-            summary = primary.sync_verified_actuals(
-                obs_by_product,
-                as_of_utc=as_of_utc or datetime.now(UTC),
-            )
-            self._last_state_sync_error = None
-        except Exception as exc:
-            self._last_state_sync_error = f"{type(exc).__name__}: {exc}"
-            logger.error("Failed to synchronize SARIMAX W4/EW1 state: %s", self._last_state_sync_error)
-            if raise_on_error:
-                raise RuntimeError(f"Model state synchronization failed: {self._last_state_sync_error}") from exc
-            return {}
-
-        total_updated = sum(int(v.get("updated_count", 0)) for v in summary.values())
-        if total_updated > 0:
-            logger.info(
-                "Synchronized SARIMAX W4/EW1 state with %d new verified official observation(s): %s",
-                total_updated,
-                {k: v["state_version"] for k, v in summary.items()},
-            )
-        return summary
-
-    def get_model_state_diagnostics(self) -> dict[str, Any]:
-        """Return per-product W4/EW1 state freshness & MLOps monitoring metadata."""
+        """Assemble per-product W4/EW1 diagnostics strictly from in-memory state + cached official dates."""
         loaded = self.package is not None and self.inference is not None
         primary = getattr(self.package, "primary", None) if self.package is not None else None
-        last_sync_err = getattr(self, "_last_state_sync_error", None)
         if not loaded or primary is None or not hasattr(primary, "get_state_diagnostics"):
             return {
                 "package_loaded": loaded,
@@ -470,22 +590,11 @@ class PetroTwinForecastService:
                 "model_state_synced": False,
                 "state_freshness_status": "not_applicable" if loaded else "unavailable",
                 "total_lag_cycles": 0,
-                "last_sync_error": last_sync_err,
+                "last_sync_error": sync_err,
                 "persistence_errors": {},
                 "products": {},
+                "diagnostics_cached_at_utc": getattr(self, "_cached_state_diagnostics_at_utc", None),
             }
-
-        sync_err = last_sync_err
-        latest_dates: dict[str, list[str]] | None = None
-        try:
-            obs_by_product = self._collect_verified_actual_observations()
-            latest_dates = {
-                pid: [str(ev["effective_at_local"]) for ev in evs]
-                for pid, evs in obs_by_product.items()
-            }
-        except Exception as exc:  # noqa: BLE001
-            sync_err = f"{type(exc).__name__}: {exc}"
-            obs_by_product = {}
 
         products_diag = primary.get_state_diagnostics(
             latest_official_dates=latest_dates
@@ -504,7 +613,7 @@ class PetroTwinForecastService:
         elif persistence_errors:
             overall_status = "persistence_error"
             all_synced = False
-        elif any_uninit or not obs_by_product:
+        elif any_uninit or not latest_dates:
             overall_status = "uninitialized"
             all_synced = False
         elif total_lag > 0:
@@ -524,7 +633,116 @@ class PetroTwinForecastService:
             "last_sync_error": sync_err,
             "persistence_errors": persistence_errors,
             "products": products_diag,
+            "diagnostics_cached_at_utc": getattr(self, "_cached_state_diagnostics_at_utc", None),
         }
+
+    def sync_model_state(
+        self,
+        *,
+        as_of_utc: datetime | None = None,
+        raise_on_error: bool = False,
+    ) -> dict[str, Any]:
+        """Deterministically replay any new verified official actuals into V2 W4/EW1 state managers."""
+        primary = getattr(self.package, "primary", None) if self.package is not None else None
+        if primary is None or not hasattr(primary, "sync_verified_actuals"):
+            return {}
+        try:
+            obs_by_product = self._collect_verified_actual_observations()
+            summary = primary.sync_verified_actuals(
+                obs_by_product,
+                as_of_utc=as_of_utc or datetime.now(UTC),
+            )
+            latest_dates = {
+                pid: [str(ev["effective_at_local"]) for ev in evs]
+                for pid, evs in obs_by_product.items()
+            }
+            self._last_state_sync_error = None
+            synced_at = datetime.now(UTC).isoformat()
+            lock = getattr(self, "_state_diag_lock", None)
+            if lock is not None:
+                with lock:
+                    self._cached_official_dates = latest_dates
+                    self._cached_state_diagnostics_at_utc = synced_at
+                    self._cached_state_diagnostics = self._build_state_diagnostics(
+                        latest_dates=latest_dates,
+                        sync_err=None,
+                    )
+                    self._health_freshness_cache = None
+                    self._health_market_cache = None
+            else:
+                self._cached_official_dates = latest_dates
+                self._cached_state_diagnostics_at_utc = synced_at
+                self._cached_state_diagnostics = self._build_state_diagnostics(
+                    latest_dates=latest_dates,
+                    sync_err=None,
+                )
+        except Exception as exc:
+            self._last_state_sync_error = f"{type(exc).__name__}: {exc}"
+            logger.error("Failed to synchronize SARIMAX W4/EW1 state: %s", self._last_state_sync_error)
+            lock = getattr(self, "_state_diag_lock", None)
+            if lock is not None:
+                with lock:
+                    self._cached_state_diagnostics = self._build_state_diagnostics(
+                        latest_dates=getattr(self, "_cached_official_dates", None),
+                        sync_err=self._last_state_sync_error,
+                    )
+            if raise_on_error:
+                raise RuntimeError(f"Model state synchronization failed: {self._last_state_sync_error}") from exc
+            return {}
+
+        total_updated = sum(int(v.get("updated_count", 0)) for v in summary.values())
+        if total_updated > 0:
+            logger.info(
+                "Synchronized SARIMAX W4/EW1 state with %d new verified official observation(s): %s",
+                total_updated,
+                {k: v["state_version"] for k, v in summary.items()},
+            )
+        return summary
+
+    def get_model_state_diagnostics(self, *, refresh: bool = False) -> dict[str, Any]:
+        """Return per-product W4/EW1 state freshness & MLOps monitoring metadata.
+
+        By default (`refresh=False`), reads live in-memory manager state against the
+        official observation dates cached by `sync_model_state()`, avoiding full DB/CSV
+        history scans and SARIMAX replay on every `/health` or `/ready` probe.
+        """
+        loaded = self.package is not None and self.inference is not None
+        primary = getattr(self.package, "primary", None) if self.package is not None else None
+        last_sync_err = getattr(self, "_last_state_sync_error", None)
+        if not loaded or primary is None or not hasattr(primary, "get_state_diagnostics"):
+            return self._build_state_diagnostics(latest_dates=None, sync_err=last_sync_err)
+
+        sync_err = last_sync_err
+        latest_dates = getattr(self, "_cached_official_dates", None)
+
+        if refresh:
+            try:
+                obs_by_product = self._collect_verified_actual_observations()
+                latest_dates = {
+                    pid: [str(ev["effective_at_local"]) for ev in evs]
+                    for pid, evs in obs_by_product.items()
+                }
+                refreshed_at = datetime.now(UTC).isoformat()
+                lock = getattr(self, "_state_diag_lock", None)
+                if lock is not None:
+                    with lock:
+                        self._cached_official_dates = latest_dates
+                        self._cached_state_diagnostics_at_utc = refreshed_at
+                else:
+                    self._cached_official_dates = latest_dates
+                    self._cached_state_diagnostics_at_utc = refreshed_at
+            except Exception as exc:  # noqa: BLE001
+                sync_err = f"{type(exc).__name__}: {exc}"
+                latest_dates = {}
+
+        diag = self._build_state_diagnostics(latest_dates=latest_dates, sync_err=sync_err)
+        lock = getattr(self, "_state_diag_lock", None)
+        if lock is not None:
+            with lock:
+                self._cached_state_diagnostics = diag
+        else:
+            self._cached_state_diagnostics = diag
+        return diag
 
     def load_active_package(self) -> bool:
         """Load the active verified model package into memory with SHA-256 verification and rollback."""
@@ -691,14 +909,39 @@ class PetroTwinForecastService:
         )
         return str(run_id) if run_id else None
 
-    def _detect_registry_drift(self) -> dict[str, Any]:
+    def _detect_registry_drift(
+        self,
+        *,
+        use_cache: bool = False,
+        bounded_timeout: bool = False,
+        skip_db: bool = False,
+    ) -> dict[str, Any]:
         """Detect mismatch between persistent DB active model_registry entry and loaded runtime model."""
         db_active: dict[str, Any] | None = None
-        if hasattr(self.store, "get_active_model_registry_entry"):
-            try:
-                db_active = self.store.get_active_model_registry_entry()
-            except (SQLAlchemyError, sqlite3.Error, OSError, ValueError):
-                db_active = None
+        if not skip_db and hasattr(self.store, "get_active_model_registry_entry"):
+            ttl = self._health_metadata_cache_ttl_seconds() if use_cache else 0.0
+            now_mono = time.monotonic()
+            cached = getattr(self, "_health_registry_cache", None) if use_cache else None
+            if ttl > 0 and cached is not None and (now_mono - cached[0]) <= ttl:
+                db_active = cached[1]
+            else:
+                try:
+                    if bounded_timeout:
+                        db_active = self._run_health_probe(
+                            "registry_active",
+                            self.store.get_active_model_registry_entry,
+                        )
+                    else:
+                        db_active = self.store.get_active_model_registry_entry()
+                    if use_cache:
+                        lock = getattr(self, "_state_diag_lock", None)
+                        if lock is not None:
+                            with lock:
+                                self._health_registry_cache = (time.monotonic(), db_active)
+                        else:
+                            self._health_registry_cache = (time.monotonic(), db_active)
+                except (SQLAlchemyError, sqlite3.Error, OSError, ValueError, RuntimeError):
+                    db_active = None
 
         reg_id = str(db_active["package_id"]) if db_active and db_active.get("package_id") else None
         reg_ver = (
@@ -715,12 +958,12 @@ class PetroTwinForecastService:
             and db_active is not None
             and (reg_id != self.package.package_id or reg_ver != self.package.package_version)
         ):
-                drift_detected = True
-                warning = (
-                    f"Registry/runtime version drift: model_registry active is "
-                    f"{reg_id}@{reg_ver} while runtime is serving "
-                    f"{self.package.package_id}@{self.package.package_version}."
-                )
+            drift_detected = True
+            warning = (
+                f"Registry/runtime version drift: model_registry active is "
+                f"{reg_id}@{reg_ver} while runtime is serving "
+                f"{self.package.package_id}@{self.package.package_version}."
+            )
         if rollback_active and self._rollback_info is not None:
             rb_msg = (
                 f"Automatic rollback active (restored {self._rollback_info.get('restored_package_id')}"
@@ -754,32 +997,45 @@ class PetroTwinForecastService:
         manifest = self.package.manifest if self.package else {}
         models_meta = manifest.get("models", {})
         dataset_run_id = self._resolve_dataset_run_id()
-        drift = self._detect_registry_drift()
 
         dependencies: dict[str, str] = {
             "model_package": "ok" if loaded else "unavailable",
         }
-        any_stale = False
-        freshness_error: str | None = None
-        try:
-            freshness = self.get_freshness()
-            any_stale = bool(freshness.get("any_stale", False))
-            dependencies["data_freshness"] = "stale" if any_stale else "ok"
-        except Exception as exc:
-            freshness_error = f"{type(exc).__name__}: {exc}"
-            dependencies["data_freshness"] = "degraded"
-            logger.warning("Health check freshness query failed: %s", freshness_error)
 
         db_ok = True
+        ping_error: str | None = None
         try:
-            self.store.ping()
+            self._run_health_probe("database_ping", self.store.ping)
             dependencies["database"] = "ok"
         except (OSError, RuntimeError, ValueError, sqlite3.Error, SQLAlchemyError) as exc:
             db_ok = False
+            ping_error = f"{type(exc).__name__}: {exc}"
             dependencies["database"] = "unavailable"
             logger.warning("Health check database ping failed: %s", type(exc).__name__)
 
-        state_diag = self.get_model_state_diagnostics()
+        skip_tidb_followup = (not db_ok) and self._using_tidb()
+        drift = self._detect_registry_drift(
+            use_cache=True,
+            bounded_timeout=True,
+            skip_db=skip_tidb_followup,
+        )
+
+        any_stale = False
+        freshness_error: str | None = None
+        if skip_tidb_followup:
+            freshness_error = ping_error
+            dependencies["data_freshness"] = "degraded"
+        else:
+            try:
+                freshness = self._get_cached_health_freshness()
+                any_stale = bool(freshness.get("any_stale", False))
+                dependencies["data_freshness"] = "stale" if any_stale else "ok"
+            except Exception as exc:  # noqa: BLE001
+                freshness_error = f"{type(exc).__name__}: {exc}"
+                dependencies["data_freshness"] = "degraded"
+                logger.warning("Health check freshness query failed: %s", freshness_error)
+
+        state_diag = self.get_model_state_diagnostics(refresh=False)
         state_applicable = state_diag["state_freshness_status"] not in {"not_applicable", "unavailable"}
         state_ok = True
         if state_applicable:
@@ -831,7 +1087,7 @@ class PetroTwinForecastService:
         db_error: str | None = None
         if loaded:
             try:
-                self.store.ping()
+                self._run_health_probe("database_ping", self.store.ping)
             except (OSError, RuntimeError, ValueError, sqlite3.Error, SQLAlchemyError) as exc:
                 db_ok = False
                 db_error = f"Forecast log database unavailable: {exc}"
@@ -840,12 +1096,12 @@ class PetroTwinForecastService:
         data_error: str | None = None
         if loaded and db_ok and self._using_tidb():
             try:
-                self._fetch_tidb_latest_market_observations()
-            except RuntimeError as exc:
+                self._get_cached_health_market_observations()
+            except (RuntimeError, OSError, SQLAlchemyError, ValueError) as exc:
                 data_ok = False
                 data_error = str(exc)
 
-        state_diag = self.get_model_state_diagnostics() if (loaded and db_ok) else {
+        state_diag = self.get_model_state_diagnostics(refresh=False) if (loaded and db_ok) else {
             "model_state_synced": False,
             "state_freshness_status": "unavailable",
             "total_lag_cycles": 0,
@@ -868,11 +1124,15 @@ class PetroTwinForecastService:
                     f"total_lag_cycles={state_diag.get('total_lag_cycles', 0)})."
                 )
 
-        drift = self._detect_registry_drift() if (loaded and db_ok) else {
-            "rollback_active": self._rollback_info is not None,
-            "registry_drift_detected": self._rollback_info is not None,
-            "registry_drift_warning": None,
-        }
+        drift = (
+            self._detect_registry_drift(use_cache=True, bounded_timeout=True)
+            if (loaded and db_ok)
+            else {
+                "rollback_active": self._rollback_info is not None,
+                "registry_drift_detected": self._rollback_info is not None,
+                "registry_drift_warning": None,
+            }
+        )
 
         ready = loaded and db_ok and data_ok and state_ok
         reason: str | None = None
