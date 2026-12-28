@@ -851,6 +851,8 @@ class PetroTwinForecastService:
         target_effective_at_local: str | None = None,
         brent_usd_per_barrel: float | None = None,
         brent_observation_date: str | None = None,
+        wti_usd_per_barrel: float | None = None,
+        wti_observation_date: str | None = None,
         usd_vnd_rate: float | None = None,
         fx_observation_date: str | None = None,
         model_role: str = "primary",
@@ -874,6 +876,8 @@ class PetroTwinForecastService:
 
         if brent_val is None or brent_val <= 0:
             raise ValueError("Valid positive brent_usd_per_barrel is required.")
+        if wti_usd_per_barrel is not None and wti_usd_per_barrel <= 0:
+            raise ValueError("Valid positive wti_usd_per_barrel is required when provided.")
         if fx_val is None or fx_val <= 0:
             raise ValueError("Valid positive usd_vnd_rate is required.")
         if not brent_date:
@@ -901,17 +905,20 @@ class PetroTwinForecastService:
         rows = []
         for pid in selected_products:
             unit = latest_prices.get(pid, {}).get("unit_code", PRODUCT_UNITS.get(pid, "VND/liter"))
-            rows.append(
-                {
-                    "product_id": pid,
-                    "effective_at_local": target_ts,
-                    "brent_usd_per_barrel": float(brent_val),
-                    "usd_vnd_rate": float(fx_val),
-                    "brent_observation_date": str(brent_date),
-                    "fx_observation_date": str(fx_date),
-                    "unit_code": unit,
-                }
-            )
+            row_payload: dict[str, Any] = {
+                "product_id": pid,
+                "effective_at_local": target_ts,
+                "brent_usd_per_barrel": float(brent_val),
+                "usd_vnd_rate": float(fx_val),
+                "brent_observation_date": str(brent_date),
+                "fx_observation_date": str(fx_date),
+                "unit_code": unit,
+            }
+            if wti_usd_per_barrel is not None:
+                row_payload["wti_usd_per_barrel"] = float(wti_usd_per_barrel)
+                if wti_observation_date:
+                    row_payload["wti_observation_date"] = str(wti_observation_date)
+            rows.append(row_payload)
         event_df = pd.DataFrame(rows)
 
         # 1. Price forecast (Scenario 1 - No BOG; core required component)
@@ -978,13 +985,17 @@ class PetroTwinForecastService:
         dataset_run_id = self._resolve_dataset_run_id() or "unknown"
         model_version = str(self.package.manifest["models"][model_role]["model_version"])
 
-        inputs_used = {
+        inputs_used: dict[str, Any] = {
             "target_effective_at_local": target_ts,
             "brent_usd_per_barrel": float(brent_val),
             "brent_observation_date": str(brent_date),
             "usd_vnd_rate": float(fx_val),
             "fx_observation_date": str(fx_date),
         }
+        if wti_usd_per_barrel is not None:
+            inputs_used["wti_usd_per_barrel"] = float(wti_usd_per_barrel)
+            if wti_observation_date:
+                inputs_used["wti_observation_date"] = str(wti_observation_date)
 
         execution_duration_ms = max(0, round((time.perf_counter() - t0) * 1000))
         record_create_params = set(inspect.signature(ForecastLogRecord.create).parameters)

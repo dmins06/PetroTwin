@@ -96,13 +96,18 @@ class SARIMAXV2ModelAdapter:
         brent_val: float,
         fx_val: float,
         latest_crude: dict[str, float],
+        wti_val: float | None = None,
     ) -> np.ndarray:
         exog_cols: list[str] = list(bundle["exog_cols"])
         medians: dict[str, float] = dict(bundle.get("medians") or bundle.get("ron95_medians") or {})
         scaler = bundle.get("scaler") or bundle.get("ron95_scaler")
 
-        # Adjust spread dynamically when caller overrides Brent in What-If shock
-        wti_ref = latest_crude["wti_price"]
+        # Adjust spread dynamically when caller overrides Brent or WTI in What-If shock
+        wti_ref = (
+            float(wti_val)
+            if wti_val is not None and np.isfinite(wti_val) and wti_val > 0
+            else latest_crude["wti_price"]
+        )
         spread = brent_val - wti_ref if np.isfinite(wti_ref) else latest_crude["brent_wti_spread"]
         feat_map = {
             "brent_price": brent_val,
@@ -125,6 +130,8 @@ class SARIMAXV2ModelAdapter:
             origin_ts = eff_ts - pd.Timedelta(seconds=1)
             brent_val = float(row["brent_usd_per_barrel"])
             fx_val = float(row["usd_vnd_rate"])
+            raw_wti = row.get("wti_usd_per_barrel") if hasattr(row, "get") else None
+            wti_val = float(raw_wti) if raw_wti is not None and pd.notna(raw_wti) else None
 
             used_fallback = False
             fallback_reason: str | None = None
@@ -134,7 +141,7 @@ class SARIMAXV2ModelAdapter:
                 bundle = self.product_bundles[pid]
                 ref_date_str = str(bundle["last_observed_date"])[:10]
                 x_scaled = self._build_exog_vector(
-                    bundle, brent_val=brent_val, fx_val=fx_val, latest_crude=latest_crude
+                    bundle, brent_val=brent_val, fx_val=fx_val, latest_crude=latest_crude, wti_val=wti_val
                 )
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
@@ -150,7 +157,11 @@ class SARIMAXV2ModelAdapter:
                 base_price = float(ron_b["last_observed_price"]) - 535.0 if ron_b else 20000.0
                 ref_date_str = str(ron_b["last_observed_date"])[:10] if ron_b else None
                 x_new = self._build_exog_vector(
-                    self.e10_bundle, brent_val=brent_val, fx_val=fx_val, latest_crude=latest_crude
+                    self.e10_bundle,
+                    brent_val=brent_val,
+                    fx_val=fx_val,
+                    latest_crude=latest_crude,
+                    wti_val=wti_val,
                 )
                 x_ref = self._build_exog_vector(
                     self.e10_bundle,
@@ -240,7 +251,7 @@ def load_v2_model_package(root: Path, manifest: dict[str, Any]) -> tuple[dict[st
                 "fx_observation_date",
             ],
             "forbidden_prediction_inputs": ["price_value", "y_true", "target_fuel_price"],
-            "optional_metadata_columns": ["unit_code"],
+            "optional_metadata_columns": ["unit_code", "wti_usd_per_barrel", "wti_observation_date"],
         },
         "models": {
             "primary": {

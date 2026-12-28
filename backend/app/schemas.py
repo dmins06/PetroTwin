@@ -29,6 +29,15 @@ class ForecastRequest(BaseModel):
         default=None,
         description="Observation date (YYYY-MM-DD) for Brent price.",
     )
+    wti_usd_per_barrel: float | None = Field(
+        default=None,
+        gt=0,
+        description="WTI crude oil price (USD/barrel). Defaults to latest observed value.",
+    )
+    wti_observation_date: str | None = Field(
+        default=None,
+        description="Observation date (YYYY-MM-DD) for WTI price.",
+    )
     usd_vnd_rate: float | None = Field(
         default=None,
         gt=0,

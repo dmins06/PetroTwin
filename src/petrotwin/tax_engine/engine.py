@@ -435,6 +435,12 @@ class TaxPolicyEngine:
         if hypothetical_import_duty_rate is not None:
             if cif_vnd is not None and cif_vnd > 0:
                 base_imp = base_snap.import_duty_weighted.effective_cash_rate()
+                if (
+                    base_imp is None
+                    and base_snap.import_duty_mfn.verification_status == "verified"
+                    and base_snap.import_duty_mfn.effective_cash_rate() == 0.0
+                ):
+                    base_imp = 0.0
                 if base_imp is not None:
                     imp_delta = cif_vnd * ((hypothetical_import_duty_rate - base_imp) / 100.0) * (1.0 + tgt_vat / 100.0)
                     total_delta += imp_delta

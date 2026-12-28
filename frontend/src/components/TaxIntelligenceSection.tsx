@@ -50,6 +50,23 @@ export function formatTaxStatusLabel(
   }
 }
 
+export function resolveEffectiveImportDuty(
+  snap: TaxPolicyResponse["snapshot"] | undefined
+): TaxComponentSnapshot | undefined {
+  if (!snap) return undefined;
+  if (snap.import_duty_weighted?.verification_status === "verified" && snap.import_duty_weighted.found) {
+    return snap.import_duty_weighted;
+  }
+  if (
+    snap.import_duty_mfn?.verification_status === "verified" &&
+    snap.import_duty_mfn.found &&
+    snap.import_duty_mfn.tax_rate === 0
+  ) {
+    return snap.import_duty_mfn;
+  }
+  return snap.import_duty_weighted;
+}
+
 export function formatTaxPrimaryValue(comp: TaxComponentSnapshot | undefined, locale: Locale): string {
   if (!comp || comp.verification_status !== "verified" || !comp.found) {
     return locale === "en" ? "Unverified" : "Chưa xác minh";
@@ -299,12 +316,23 @@ export function TaxIntelligenceSection({
       {
         key: "IMPORT_DUTY",
         title: locale === "en" ? "Import Duty" : "Thuế Nhập khẩu",
-        subtitle: locale === "en" ? "Weighted Avg Actual vs MFN" : "Bình quân gia quyền vs MFN",
-        comp: snap?.import_duty_weighted,
+        subtitle:
+          snap?.import_duty_mfn?.verification_status === "verified" && snap.import_duty_mfn.tax_rate === 0
+            ? locale === "en"
+              ? "Verified 0% statutory MFN (effective = 0%)"
+              : "Đã xác minh MFN 0% (thực tế = 0%)"
+            : locale === "en"
+              ? "Weighted Avg Actual vs MFN"
+              : "Bình quân gia quyền vs MFN",
+        comp: resolveEffectiveImportDuty(snap),
         extraNote:
-          snap?.import_duty_mfn?.tax_rate !== null && snap?.import_duty_mfn?.tax_rate !== undefined
-            ? `MFN ceiling: ${snap.import_duty_mfn.tax_rate}% (NOT actual weighted avg)`
-            : undefined,
+          snap?.import_duty_mfn?.verification_status === "verified" && snap.import_duty_mfn.tax_rate === 0
+            ? locale === "en"
+              ? `MFN ceiling is 0% (${snap.import_duty_mfn.document_number ?? "statutory"}) → effective import duty verified at 0%`
+              : `Trần MFN = 0% (${snap.import_duty_mfn.document_number ?? "pháp định"}) → thuế nhập khẩu thực tế đã xác minh 0%`
+            : snap?.import_duty_mfn?.tax_rate !== null && snap?.import_duty_mfn?.tax_rate !== undefined
+              ? `MFN ceiling: ${snap.import_duty_mfn.tax_rate}% (NOT actual weighted avg)`
+              : undefined,
       },
     ];
 

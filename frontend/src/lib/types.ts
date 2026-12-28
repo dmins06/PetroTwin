@@ -111,6 +111,8 @@ export interface ForecastRequest {
   target_effective_at_local?: string | null;
   brent_usd_per_barrel?: number | null;
   brent_observation_date?: string | null;
+  wti_usd_per_barrel?: number | null;
+  wti_observation_date?: string | null;
   usd_vnd_rate?: number | null;
   fx_observation_date?: string | null;
   model_role?: "primary" | "backup";

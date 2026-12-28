@@ -40,6 +40,7 @@ import type {
 import { MarketTerminalView } from "./MarketTerminalView";
 import {
   formatTaxPrimaryValue,
+  resolveEffectiveImportDuty,
   TaxIntelligenceSection,
 } from "./TaxIntelligenceSection";
 import { MetricCard } from "./MetricCard";
@@ -112,6 +113,7 @@ export function PetroTwinWorkspace() {
   const [selectedProduct, setSelectedProduct] = useState<string>(TARGET_PRODUCTS[1]);
   const modelRole = "primary" as const;
   const [brentOverride, setBrentOverride] = useState<string>("");
+  const [wtiOverride, setWtiOverride] = useState<string>("");
   const [fxOverride, setFxOverride] = useState<string>("");
   const [brentShock, setBrentShock] = useState<number>(0);
   const [fxShock, setFxShock] = useState<number>(0);
@@ -211,7 +213,7 @@ export function PetroTwinWorkspace() {
           vat: formatTaxPrimaryValue(s.vat, locale),
           ept: formatTaxPrimaryValue(s.ept, locale),
           sct: formatTaxPrimaryValue(s.sct, locale),
-          imp: formatTaxPrimaryValue(s.import_duty_weighted, locale),
+          imp: formatTaxPrimaryValue(resolveEffectiveImportDuty(s), locale),
         });
       })
       .catch(() => {});
@@ -276,11 +278,16 @@ export function PetroTwinWorkspace() {
         trigger_source: "nextjs_terminal_manual",
       };
       const brentNum = brentOverride.trim() ? Number(brentOverride.trim()) : null;
+      const wtiNum = wtiOverride.trim() ? Number(wtiOverride.trim()) : null;
       const fxNum = fxOverride.trim() ? Number(fxOverride.trim()) : null;
       if (brentNum !== null && Number.isFinite(brentNum) && brentNum > 0) {
         payload.brent_usd_per_barrel = brentNum;
         payload.brent_observation_date =
           productsData?.latest_market.brent_observation_date ?? undefined;
+      }
+      if (wtiNum !== null && Number.isFinite(wtiNum) && wtiNum > 0) {
+        payload.wti_usd_per_barrel = wtiNum;
+        payload.wti_observation_date = spotlightCrude?.wti_date ?? undefined;
       }
       if (fxNum !== null && Number.isFinite(fxNum) && fxNum > 0) {
         payload.usd_vnd_rate = fxNum;
@@ -307,7 +314,9 @@ export function PetroTwinWorkspace() {
     modelRole,
     persistToLog,
     brentOverride,
+    wtiOverride,
     fxOverride,
+    spotlightCrude,
     productsData,
     selectedProduct,
     loadProductHistory,
@@ -1292,8 +1301,8 @@ export function PetroTwinWorkspace() {
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                           {locale === "en"
-                            ? "Optionally override Brent Crude or USD/VND before triggering a live forecast."
-                            : "Tùy chọn nhập giá Brent hoặc tỷ giá USD/VND giả lập trước khi chạy dự báo trực tiếp."}
+                            ? "Optionally override Brent Crude, WTI Crude, or USD/VND before triggering a live forecast."
+                            : "Tùy chọn nhập giá dầu Brent, WTI hoặc tỷ giá USD/VND giả lập trước khi chạy dự báo trực tiếp."}
                         </p>
                       </div>
                       <span className="rounded-full border border-slate-200/80 bg-white/60 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300">
@@ -1301,7 +1310,7 @@ export function PetroTwinWorkspace() {
                       </span>
                     </div>
 
-                    <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5">
                       <div>
                         <label
                           htmlFor="brent-override"
@@ -1327,6 +1336,34 @@ export function PetroTwinWorkspace() {
                           value={brentOverride}
                           onValueChange={(val) => setBrentOverride(val)}
                           clearLabel={locale === "en" ? "Clear Brent" : "Xóa giá Brent"}
+                          className="w-full"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="wti-override"
+                          className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-zinc-300"
+                        >
+                          {locale === "en"
+                            ? "WTI Override (USD/bbl, optional)"
+                            : "Giá dầu WTI giả lập (USD/thùng)"}
+                        </label>
+                        <GlassInput
+                          id="wti-override"
+                          size="sm"
+                          type="number"
+                          step="0.1"
+                          placeholder={
+                            spotlightCrude?.wti_spot !== undefined && spotlightCrude?.wti_spot !== null
+                              ? String(spotlightCrude.wti_spot)
+                              : locale === "en"
+                                ? "Auto (latest WTI)"
+                                : "Mặc định (WTI mới nhất)"
+                          }
+                          value={wtiOverride}
+                          onValueChange={(val) => setWtiOverride(val)}
+                          clearLabel={locale === "en" ? "Clear WTI" : "Xóa giá WTI"}
                           className="w-full"
                         />
                       </div>
@@ -1372,12 +1409,13 @@ export function PetroTwinWorkspace() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {(brentOverride || fxOverride) && (
+                        {(brentOverride || wtiOverride || fxOverride) && (
                           <GlassButton
                             size="sm"
                             aria-label={t.resetInputs}
                             onClick={() => {
                               setBrentOverride("");
+                              setWtiOverride("");
                               setFxOverride("");
                             }}
                           >
