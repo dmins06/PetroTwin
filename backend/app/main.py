@@ -552,6 +552,15 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                         continue
                     t_date = str(r.get("target_date") or "").strip()[:10]
                     pid = str(r.get("product_id") or "").strip()
+                    def _opt_float(val: str | None) -> float | None:
+                        s = (val or "").strip()
+                        if not s:
+                            return None
+                        try:
+                            return round(float(s), 2)
+                        except ValueError:
+                            return None
+
                     rows.append({
                         "forecast_id": f"{prefix}_{pid}_{t_date}",
                         "batch_id": "unified_v2_v31" if unified else "v3_direct_adaptive",
@@ -562,7 +571,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                         "horizon": 1,
                         "model_version": model_ver,
                         "model_role": status_label,
-                        "trigger_source": "unified_50_50_v2_v31" if unified else "v3_direct_adaptive_2026",
+                        "trigger_source": "unified_adaptive_v2_v31" if unified else "v3_direct_adaptive_2026",
                         "latest_domestic_price": float(r["y_prev"]) if (r.get("y_prev") or "").strip() else None,
                         "scenario_no_bog": round(y_pred, 2),
                         "scenario_with_bog": None,
@@ -570,6 +579,11 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
                         "bog_probability": None,
                         "actual_price": round(y_true, 2),
                         "abs_error": round(abs(y_pred - y_true), 2),
+                        "w_v3": _opt_float(r.get("w_v3")),
+                        "pi80_low": _opt_float(r.get("pi80_low")),
+                        "pi80_high": _opt_float(r.get("pi80_high")),
+                        "pi90_low": _opt_float(r.get("pi90_low")),
+                        "pi90_high": _opt_float(r.get("pi90_high")),
                         "status": status_label,
                     })
         rows.sort(key=lambda x: x["target_effective_at_local"])

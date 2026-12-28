@@ -1416,13 +1416,34 @@ export function PetroTwinWorkspace() {
                               </h4>
                               <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#848E9C]">
                                 {locale === "en"
-                                  ? "Fixed 50/50 ensemble: 50% SARIMAX V2 (W4 + Tax) + 50% V3.1 Direct Δy_t Adaptive (zero weight tuning / no leakage)"
-                                  : "Tổng hợp cố định 50/50: 50% SARIMAX V2 + 50% V3.1 Direct Δy_t Adaptive (không tinh chỉnh trọng số / không leakage)"}
+                                  ? "Shock-aware V2+V3.1 blend (w_v3=0.50/0.65/0.80 by |ΔBrent|) + E10/E5 spread-pooling + conformal PI"
+                                  : "Tổng hợp thích ứng theo cú sốc Brent (w_v3=0.50/0.65/0.80) + E10/E5 spread-pooling + khoảng tin cậy conformal"}
                               </p>
                             </div>
-                            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                              {locale === "en" ? "Active · Unified 50/50" : "Đang hiển thị · Unified 50/50"}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {(() => {
+                                const cov = (v3Benchmark.product_metrics ?? v3Benchmark.overall).conformal_coverage;
+                                if (!cov || cov.pi80_coverage_pct === null) return null;
+                                return (
+                                  <span className="rounded-full border border-violet-400/40 bg-violet-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-violet-700 dark:text-violet-300">
+                                    {`PI80: ${cov.pi80_coverage_pct.toFixed(1)}% · PI90: ${(cov.pi90_coverage_pct ?? 0).toFixed(1)}% (n=${cov.pi80_n})`}
+                                  </span>
+                                );
+                              })()}
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                                  v3Benchmark.crack_spread_active
+                                    ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                }`}
+                              >
+                                {v3Benchmark.crack_spread_active
+                                  ? "Crack Spread: ON"
+                                  : locale === "en"
+                                    ? "Crack Spread: pending RB=F/HO=F"
+                                    : "Crack Spread: chờ tải RB=F/HO=F"}
+                              </span>
+                            </div>
                           </div>
                           {(() => {
                             const set = v3Benchmark.product_metrics ?? v3Benchmark.overall;
@@ -1430,8 +1451,11 @@ export function PetroTwinWorkspace() {
                               { name: "Naive (y_prev)", m: set.naive, highlight: false },
                               { name: "SARIMAX V2 (W4 + Tax)", m: set.sarimax_v2, highlight: false },
                               { name: "V3.1 Direct Δy_t Adaptive", m: set.v3_direct_adaptive, highlight: false },
+                              ...(set.fixed_5050
+                                ? [{ name: "Unified Fixed (50% V2 + 50% V3.1)", m: set.fixed_5050, highlight: false }]
+                                : []),
                               ...(set.unified_v2_v31
-                                ? [{ name: "PetroTwin Unified (50% V2 + 50% V3.1)", m: set.unified_v2_v31, highlight: true }]
+                                ? [{ name: "PetroTwin Unified Adaptive (Shock-Aware)", m: set.unified_v2_v31, highlight: true }]
                                 : []),
                             ];
                             return (
@@ -2347,6 +2371,21 @@ export function PetroTwinWorkspace() {
                                                 BOG: {formatVnd(row.scenario_with_bog, "")}
                                               </div>
                                             )}
+                                            {row.pi80_low !== null &&
+                                              row.pi80_low !== undefined &&
+                                              row.pi80_high !== null &&
+                                              row.pi80_high !== undefined && (
+                                                <div
+                                                  className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500"
+                                                  title={
+                                                    locale === "en"
+                                                      ? "Conformal 80% interval from past residuals"
+                                                      : "Khoảng tin cậy 80% tính từ sai số các kỳ trước"
+                                                  }
+                                                >
+                                                  {`PI80: ${Math.round(row.pi80_low).toLocaleString("vi-VN")}–${Math.round(row.pi80_high).toLocaleString("vi-VN")}`}
+                                                </div>
+                                              )}
                                           </td>
                                           <td className="py-3 pr-4 text-right align-middle font-mono text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                                             {row.actual_price !== null

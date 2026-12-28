@@ -186,6 +186,11 @@ export interface LoggedForecastRow {
   bog_predicted_label?: string | null;
   actual_price: number | null;
   abs_error: number | null;
+  w_v3?: number | null;
+  pi80_low?: number | null;
+  pi80_high?: number | null;
+  pi90_low?: number | null;
+  pi90_high?: number | null;
   status: string;
   explanation?: ExplanationPayload | null;
 }
@@ -428,23 +433,35 @@ export interface V3MetricSet {
   lag1_corr: number | null;
 }
 
+export interface V3ConformalCoverage {
+  pi80_coverage_pct: number | null;
+  pi80_n: number;
+  pi90_coverage_pct: number | null;
+  pi90_n: number;
+}
+
 export interface V3BenchmarkResponse {
   schema_version: string;
   generated_at_utc: string;
   model_name: string;
   leakage_safe: boolean;
+  crack_spread_active?: boolean;
   overall: {
     naive: V3MetricSet;
     sarimax_v2: V3MetricSet;
     v3_direct_adaptive: V3MetricSet;
+    fixed_5050?: V3MetricSet;
     unified_v2_v31?: V3MetricSet;
+    conformal_coverage?: V3ConformalCoverage;
   };
   product_id: string | null;
   product_metrics: {
     naive: V3MetricSet;
     sarimax_v2: V3MetricSet;
     v3_direct_adaptive: V3MetricSet;
+    fixed_5050?: V3MetricSet;
     unified_v2_v31?: V3MetricSet;
+    conformal_coverage?: V3ConformalCoverage;
   } | null;
   notes: string[];
 }

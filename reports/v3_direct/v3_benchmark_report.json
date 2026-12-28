@@ -1,8 +1,9 @@
 {
-  "schema_version": "petrotwin-unified-benchmark-v1",
-  "generated_at_utc": "2026-12-28T18:53:34Z",
-  "model_name": "PetroTwin Unified (Fixed 50/50 Blend: SARIMAX V2 + V3.1 Direct Δy_t Adaptive)",
+  "schema_version": "petrotwin-unified-benchmark-v2",
+  "generated_at_utc": "2026-12-28T19:21:16Z",
+  "model_name": "PetroTwin Unified Adaptive (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI)",
   "leakage_safe": true,
+  "crack_spread_active": false,
   "overall": {
     "naive": {
       "n": 204,
@@ -34,7 +35,7 @@
       "lag0_corr": 0.6184,
       "lag1_corr": 0.334
     },
-    "unified_v2_v31": {
+    "fixed_5050": {
       "n": 204,
       "mae": 1161.27,
       "rmse": 1819.22,
@@ -43,51 +44,25 @@
       "turning_point_accuracy": 74.07,
       "lag0_corr": 0.6102,
       "lag1_corr": 0.3931
+    },
+    "unified_v2_v31": {
+      "n": 204,
+      "mae": 1164.81,
+      "rmse": 1809.23,
+      "mape": 4.26,
+      "directional_accuracy": 77.45,
+      "turning_point_accuracy": 74.07,
+      "lag0_corr": 0.6143,
+      "lag1_corr": 0.4005
+    },
+    "conformal_coverage": {
+      "pi80_coverage_pct": 75.98,
+      "pi80_n": 179,
+      "pi90_coverage_pct": 84.36,
+      "pi90_n": 179
     }
   },
   "by_product": {
-    "gasoline_e10_ron95_iii": {
-      "naive": {
-        "n": 59,
-        "mae": 1110.0,
-        "rmse": 1592.14,
-        "mape": 4.69,
-        "directional_accuracy": 0.0,
-        "turning_point_accuracy": 0.0,
-        "lag0_corr": null,
-        "lag1_corr": null
-      },
-      "sarimax_v2": {
-        "n": 59,
-        "mae": 938.1,
-        "rmse": 1298.54,
-        "mape": 4.04,
-        "directional_accuracy": 67.8,
-        "turning_point_accuracy": 61.29,
-        "lag0_corr": 0.585,
-        "lag1_corr": 0.0725
-      },
-      "v3_direct_adaptive": {
-        "n": 59,
-        "mae": 938.1,
-        "rmse": 1298.54,
-        "mape": 4.04,
-        "directional_accuracy": 67.8,
-        "turning_point_accuracy": 61.29,
-        "lag0_corr": 0.585,
-        "lag1_corr": 0.0725
-      },
-      "unified_v2_v31": {
-        "n": 59,
-        "mae": 938.1,
-        "rmse": 1298.54,
-        "mape": 4.04,
-        "directional_accuracy": 67.8,
-        "turning_point_accuracy": 61.29,
-        "lag0_corr": 0.585,
-        "lag1_corr": 0.0725
-      }
-    },
     "gasoline_e5_ron92_ii": {
       "naive": {
         "n": 56,
@@ -119,7 +94,7 @@
         "lag0_corr": 0.6205,
         "lag1_corr": 0.1595
       },
-      "unified_v2_v31": {
+      "fixed_5050": {
         "n": 56,
         "mae": 848.18,
         "rmse": 1188.57,
@@ -128,6 +103,80 @@
         "turning_point_accuracy": 84.0,
         "lag0_corr": 0.6079,
         "lag1_corr": 0.2164
+      },
+      "unified_v2_v31": {
+        "n": 56,
+        "mae": 838.29,
+        "rmse": 1178.14,
+        "mape": 3.7,
+        "directional_accuracy": 78.57,
+        "turning_point_accuracy": 84.0,
+        "lag0_corr": 0.6163,
+        "lag1_corr": 0.2247
+      },
+      "conformal_coverage": {
+        "pi80_coverage_pct": 80.39,
+        "pi80_n": 51,
+        "pi90_coverage_pct": 84.31,
+        "pi90_n": 51
+      }
+    },
+    "gasoline_e10_ron95_iii": {
+      "naive": {
+        "n": 59,
+        "mae": 1110.0,
+        "rmse": 1592.14,
+        "mape": 4.69,
+        "directional_accuracy": 0.0,
+        "turning_point_accuracy": 0.0,
+        "lag0_corr": null,
+        "lag1_corr": null
+      },
+      "sarimax_v2": {
+        "n": 59,
+        "mae": 934.61,
+        "rmse": 1299.63,
+        "mape": 4.02,
+        "directional_accuracy": 69.49,
+        "turning_point_accuracy": 64.52,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772
+      },
+      "v3_direct_adaptive": {
+        "n": 59,
+        "mae": 934.61,
+        "rmse": 1299.63,
+        "mape": 4.02,
+        "directional_accuracy": 69.49,
+        "turning_point_accuracy": 64.52,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772
+      },
+      "fixed_5050": {
+        "n": 59,
+        "mae": 934.61,
+        "rmse": 1299.63,
+        "mape": 4.02,
+        "directional_accuracy": 69.49,
+        "turning_point_accuracy": 64.52,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772
+      },
+      "unified_v2_v31": {
+        "n": 59,
+        "mae": 934.61,
+        "rmse": 1299.63,
+        "mape": 4.02,
+        "directional_accuracy": 69.49,
+        "turning_point_accuracy": 64.52,
+        "lag0_corr": 0.5835,
+        "lag1_corr": 0.0772
+      },
+      "conformal_coverage": {
+        "pi80_coverage_pct": 74.07,
+        "pi80_n": 54,
+        "pi90_coverage_pct": 81.48,
+        "pi90_n": 54
       }
     },
     "diesel_005s_ii": {
@@ -161,7 +210,7 @@
         "lag0_corr": 0.5969,
         "lag1_corr": 0.352
       },
-      "unified_v2_v31": {
+      "fixed_5050": {
         "n": 56,
         "mae": 1324.8,
         "rmse": 2084.89,
@@ -170,6 +219,22 @@
         "turning_point_accuracy": 63.16,
         "lag0_corr": 0.5834,
         "lag1_corr": 0.4593
+      },
+      "unified_v2_v31": {
+        "n": 56,
+        "mae": 1358.93,
+        "rmse": 2104.8,
+        "mape": 4.64,
+        "directional_accuracy": 75.0,
+        "turning_point_accuracy": 63.16,
+        "lag0_corr": 0.5845,
+        "lag1_corr": 0.447
+      },
+      "conformal_coverage": {
+        "pi80_coverage_pct": 80.39,
+        "pi80_n": 51,
+        "pi90_coverage_pct": 90.2,
+        "pi90_n": 51
       }
     },
     "diesel_0001s_v": {
@@ -203,7 +268,7 @@
         "lag0_corr": 0.6005,
         "lag1_corr": 0.3301
       },
-      "unified_v2_v31": {
+      "fixed_5050": {
         "n": 56,
         "mae": 1298.84,
         "rmse": 2046.28,
@@ -212,6 +277,22 @@
         "turning_point_accuracy": 68.42,
         "lag0_corr": 0.5806,
         "lag1_corr": 0.3606
+      },
+      "unified_v2_v31": {
+        "n": 56,
+        "mae": 1318.46,
+        "rmse": 2039.98,
+        "mape": 4.35,
+        "directional_accuracy": 76.79,
+        "turning_point_accuracy": 68.42,
+        "lag0_corr": 0.5902,
+        "lag1_corr": 0.374
+      },
+      "conformal_coverage": {
+        "pi80_coverage_pct": 80.39,
+        "pi80_n": 51,
+        "pi90_coverage_pct": 90.2,
+        "pi90_n": 51
       }
     },
     "gasoline_ron95_iii": {
@@ -245,7 +326,7 @@
         "lag0_corr": 0.6436,
         "lag1_corr": 0.0013
       },
-      "unified_v2_v31": {
+      "fixed_5050": {
         "n": 26,
         "mae": 1189.62,
         "rmse": 1541.3,
@@ -254,6 +335,22 @@
         "turning_point_accuracy": 71.43,
         "lag0_corr": 0.6241,
         "lag1_corr": 0.0726
+      },
+      "unified_v2_v31": {
+        "n": 26,
+        "mae": 1178.93,
+        "rmse": 1500.42,
+        "mape": 4.62,
+        "directional_accuracy": 76.92,
+        "turning_point_accuracy": 71.43,
+        "lag0_corr": 0.6404,
+        "lag1_corr": 0.085
+      },
+      "conformal_coverage": {
+        "pi80_coverage_pct": 57.14,
+        "pi80_n": 21,
+        "pi90_coverage_pct": 61.9,
+        "pi90_n": 21
       }
     },
     "kerosene_ko": {
@@ -287,7 +384,7 @@
         "lag0_corr": 0.7135,
         "lag1_corr": 0.9846
       },
-      "unified_v2_v31": {
+      "fixed_5050": {
         "n": 10,
         "mae": 1154.85,
         "rmse": 2374.23,
@@ -296,14 +393,30 @@
         "turning_point_accuracy": 100.0,
         "lag0_corr": 0.7854,
         "lag1_corr": 0.9917
+      },
+      "unified_v2_v31": {
+        "n": 10,
+        "mae": 1009.1,
+        "rmse": 2244.09,
+        "mape": 3.88,
+        "directional_accuracy": 90.0,
+        "turning_point_accuracy": 100.0,
+        "lag0_corr": 0.7547,
+        "lag1_corr": 0.9914
+      },
+      "conformal_coverage": {
+        "pi80_coverage_pct": 20.0,
+        "pi80_n": 5,
+        "pi90_coverage_pct": 60.0,
+        "pi90_n": 5
       }
     }
   },
   "notes": [
     "All features strictly use market observations dated < target_date.",
-    "Fixed equal weights 0.50 * SARIMAX_V2 + 0.50 * V3.1_Direct (zero weight tuning / no 2026 overfitting).",
-    "Weights in V3.1 decay faster (0.90, window=36) when intra-cycle or 3d Brent move >= 8%.",
-    "Known statutory tax_delta_vnd from Tax Policy Engine V2 is added deterministically.",
-    "Zero external dependencies; reproduces cleanly via `python3 src/petrotwin/models/v3_benchmark.py`."
+    "Dynamic weighting rule (zero 2026 tuning): w_v3=0.50 (<5% |ΔBrent|), 0.65 (5-10%), 0.80 (>=10%).",
+    "E10 RON95-III uses 50/50 spread-pooling with E5 RON92-II ex-ante Δŷ + past 12-cycle spread drift.",
+    "Conformal PI80/PI90 intervals use empirical quantiles of strictly past residuals (last 40 cycles, min n=5).",
+    "Refined-product crack spreads (RB=F/HO=F): NOT FOUND locally (run collectors/refined_products.py)."
   ]
 }

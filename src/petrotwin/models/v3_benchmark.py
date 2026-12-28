@@ -223,6 +223,50 @@ def _load_domestic_history(repo_root: Path) -> dict[str, list[tuple[date, float]
     return {pid: sorted(m.items(), key=lambda x: x[0]) for pid, m in by_prod.items()}
 
 
+def _load_crack_spreads(
+    refined_csv: Path,
+) -> tuple[list[date], list[float | None], list[date], list[float | None]]:
+    """Optionally load RB=F (gasoline) & HO=F (diesel) crack spreads if collected locally."""
+    if not refined_csv.is_file():
+        return [], [], [], []
+    gas: list[tuple[date, float]] = []
+    dsl: list[tuple[date, float]] = []
+    with refined_csv.open("r", encoding="utf-8-sig", newline="") as fh:
+        for r in csv.DictReader(fh):
+            d_str = (r.get("date") or "").strip()[:10]
+            cs_str = (r.get("crack_spread_usd_per_barrel") or "").strip()
+            proxy = (r.get("product_proxy") or "").strip()
+            if not d_str or not cs_str:
+                continue
+            try:
+                d = date.fromisoformat(d_str)
+                cs = float(cs_str)
+            except ValueError:
+                continue
+            if not math.isfinite(cs):
+                continue
+            if proxy == "rbob_gasoline":
+                gas.append((d, cs))
+            elif proxy == "ulsd_diesel":
+                dsl.append((d, cs))
+    gas.sort(key=lambda x: x[0])
+    dsl.sort(key=lambda x: x[0])
+    return (
+        [x[0] for x in gas],
+        [x[1] for x in gas],
+        [x[0] for x in dsl],
+        [x[1] for x in dsl],
+    )
+
+
+def _quantile(vals: list[float], q: float) -> float | None:
+    if len(vals) < 5:
+        return None
+    s = sorted(vals)
+    idx = min(len(s) - 1, max(0, int(math.ceil(q * len(s))) - 1))
+    return s[idx]
+
+
 def _build_features(
     dates: list[date],
     brents: list[float | None],
@@ -230,9 +274,11 @@ def _build_features(
     prev_d: date,
     cur_d: date,
     prev_prev_d: date | None,
+    crack_dates: list[date] | None = None,
+    crack_vals: list[float | None] | None = None,
 ) -> list[float]:
     """Strictly prior-day intra-cycle features:
-      [1.0, brent_cycle_pct, brent_momentum_pct, fx_cycle_pct, gap_days]
+      [1.0, brent_cycle_pct, brent_momentum_pct, fx_cycle_pct] (+ [crack_delta_usd] if available)
     """
     cur_b_win = _prior_window_values(dates, brents, prev_d, cur_d)
     prev_b_win = (
@@ -273,11 +319,55 @@ def _build_features(
     brent_mom_pct = max(-40.0, min(40.0, brent_mom_pct))
     fx_cycle_pct = max(-10.0, min(10.0, fx_cycle_pct))
 
-    return [1.0, brent_cycle_pct, brent_mom_pct, fx_cycle_pct]
+    feats = [1.0, brent_cycle_pct, brent_mom_pct, fx_cycle_pct]
+    if crack_dates and crack_vals:
+        cur_c_win = _prior_window_values(crack_dates, crack_vals, prev_d, cur_d)
+        prev_c_win = (
+            _prior_window_values(crack_dates, crack_vals, prev_prev_d, prev_d)
+            if prev_prev_d is not None
+            else []
+        )
+        c_cur = _mean(cur_c_win) or (_last_observed_before(crack_dates, crack_vals, cur_d, k=1) or [None])[0]
+        c_prev = _mean(prev_c_win) or (_last_observed_before(crack_dates, crack_vals, prev_d, k=1) or [None])[0]
+        crack_delta = (c_cur - c_prev) if (c_cur is not None and c_prev is not None) else 0.0
+        crack_delta = max(-25.0, min(25.0, crack_delta))
+        feats.append(crack_delta)
+    return feats
+
+
+def _dynamic_v3_weight(abs_brent_cycle_pct: float) -> float:
+    """Physics/volatility-based rule (zero 2026 tuning):
+      - Calm (<5%): 50% V2 + 50% V3.1
+      - Moderate (5-10%): 35% V2 + 65% V3.1
+      - Shock (>=10%): 20% V2 + 80% V3.1 (cuts lag-1 inertia during spikes)
+    """
+    if abs_brent_cycle_pct >= 10.0:
+        return 0.80
+    if abs_brent_cycle_pct >= 5.0:
+        return 0.65
+    return 0.50
+
+
+def _compute_coverage(records: list[dict[str, Any]], low_key: str, high_key: str) -> tuple[float | None, int]:
+    covered = 0
+    total = 0
+    for r in records:
+        lo = r.get(low_key)
+        hi = r.get(high_key)
+        if lo is None or hi is None:
+            continue
+        total += 1
+        if lo <= r["y_true"] <= hi:
+            covered += 1
+    return (round((covered / total) * 100.0, 2) if total else None), total
 
 
 def run_benchmark(repo_root: Path) -> dict[str, Any]:
     dates, brents, fxs = _load_daily_market(repo_root / "data/processed/crude_oil_daily.csv")
+    gas_c_dates, gas_c_vals, dsl_c_dates, dsl_c_vals = _load_crack_spreads(
+        repo_root / "data/raw/refined_product_prices.csv"
+    )
+    crack_spread_active = bool(gas_c_dates or dsl_c_dates)
     history = _load_domestic_history(repo_root)
 
     # Load V2 saved predictions (for exact date alignment and tax_delta_vnd)
@@ -287,24 +377,53 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
         for r in csv.DictReader(fh):
             v2_by_prod_date[(r["product_id"], r["target_date"][:10])] = r
 
+    # Build E5 daily delta map for E10 spread-pooling (strictly known after E5 settles)
+    e5_series = history.get("gasoline_e5_ron92_ii", [])
+    e5_delta_by_date: dict[date, float] = {}
+    for i in range(1, len(e5_series)):
+        d_cur, p_cur = e5_series[i]
+        _, p_prev = e5_series[i - 1]
+        e5_delta_by_date[d_cur] = p_cur - p_prev
+
     all_records: list[dict[str, Any]] = []
     all_csv_records: list[dict[str, Any]] = []
     by_product: dict[str, Any] = {}
+    e5_v3_dy_by_date: dict[str, float] = {}
 
-    for pid in TARGET_PRODUCTS:
+    # Run E5 before E10 so E10 spread-pooling can reference E5's leakage-safe ex-ante Δŷ
+    ordered_products = ["gasoline_e5_ron92_ii"] + [
+        p for p in TARGET_PRODUCTS if p != "gasoline_e5_ron92_ii"
+    ]
+
+    for pid in ordered_products:
         series = history.get(pid, [])
         if len(series) < 20:
             continue
+        is_gasoline = pid.startswith("gasoline_")
+        c_dates = gas_c_dates if is_gasoline else dsl_c_dates
+        c_vals = gas_c_vals if is_gasoline else dsl_c_vals
+        use_crack = bool(c_dates and c_vals)
 
         train_x: list[list[float]] = []
         train_y: list[float] = []
+        past_abs_resids: list[float] = []
+        past_e10_e5_spread_deltas: list[float] = []
         prod_records: list[dict[str, Any]] = []
 
         for idx in range(1, len(series)):
             cur_d, cur_p = series[idx]
             prev_d, prev_p = series[idx - 1]
             prev_prev_d = series[idx - 2][0] if idx >= 2 else None
-            feat = _build_features(dates, brents, fxs, prev_d, cur_d, prev_prev_d)
+            feat = _build_features(
+                dates,
+                brents,
+                fxs,
+                prev_d,
+                cur_d,
+                prev_prev_d,
+                crack_dates=c_dates if use_crack else None,
+                crack_vals=c_vals if use_crack else None,
+            )
 
             v2_row = v2_by_prod_date.get((pid, cur_d.isoformat()))
             is_e10 = pid == "gasoline_e10_ron95_iii"
@@ -330,15 +449,38 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                 else:
                     dy_hat = 0.0
 
-                v3_pred = max(1.0, prev_p + dy_hat + tax_delta)
+                if pid == "gasoline_e5_ron92_ii":
+                    e5_v3_dy_by_date[cur_d.isoformat()] = dy_hat
+
+                v3_standalone = max(1.0, prev_p + dy_hat + tax_delta)
+                # E10 spread-pooling: blend standalone with E5 ex-ante market change + past spread drift
+                if is_e10 and cur_d.isoformat() in e5_v3_dy_by_date and len(past_e10_e5_spread_deltas) >= 5:
+                    spread_drift = sum(past_e10_e5_spread_deltas[-12:]) / len(past_e10_e5_spread_deltas[-12:])
+                    e10_pooled_pred = max(1.0, prev_p + e5_v3_dy_by_date[cur_d.isoformat()] + spread_drift + tax_delta)
+                    v3_pred = 0.5 * v3_standalone + 0.5 * e10_pooled_pred
+                else:
+                    v3_pred = v3_standalone
+
                 v2_pred = (
                     float(v2_row.get("opt_tax_pred") or v2_row.get("w4_tax_pred") or prev_p)
                     if v2_row is not None
                     else v3_pred
                 )
-                unified_pred = round(0.5 * v2_pred + 0.5 * v3_pred, 2)
+                fixed_5050_pred = round(0.5 * v2_pred + 0.5 * v3_pred, 2)
+                w_v3 = _dynamic_v3_weight(abs(feat[1])) if v2_row is not None else 1.0
+                unified_pred = round((1.0 - w_v3) * v2_pred + w_v3 * v3_pred, 2)
+
                 y_true = float(v2_row["y_true"]) if v2_row is not None else float(cur_p)
                 y_prev = float(v2_row["y_prev"]) if v2_row is not None else float(prev_p)
+
+                # Leakage-safe conformal intervals strictly from past residuals (< cur_d)
+                pi80_half = _quantile(past_abs_resids[-40:], 0.80)
+                pi90_half = _quantile(past_abs_resids[-40:], 0.90)
+                pi80_low = round(max(1.0, unified_pred - pi80_half), 2) if pi80_half is not None else None
+                pi80_high = round(unified_pred + pi80_half, 2) if pi80_half is not None else None
+                pi90_low = round(max(1.0, unified_pred - pi90_half), 2) if pi90_half is not None else None
+                pi90_high = round(unified_pred + pi90_half, 2) if pi90_half is not None else None
+
                 rec = {
                     "product_id": pid,
                     "target_date": cur_d.isoformat(),
@@ -347,7 +489,13 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                     "naive_pred": round(y_prev, 2),
                     "v2_pred": round(v2_pred, 2),
                     "v3_pred": round(v3_pred, 2),
+                    "fixed_5050_pred": fixed_5050_pred,
                     "unified_pred": unified_pred,
+                    "w_v3": round(w_v3, 2),
+                    "pi80_low": pi80_low,
+                    "pi80_high": pi80_high,
+                    "pi90_low": pi90_low,
+                    "pi90_high": pi90_high,
                     "tax_delta_vnd": round(tax_delta, 2),
                     "regime_shock": brent_shock,
                     "brent_cycle_pct": round(feat[1], 2),
@@ -359,8 +507,10 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
                 if not is_e10:
                     all_records.append(rec)
 
+                # Update conformal residual pool STRICTLY AFTER forecasting cur_d
+                past_abs_resids.append(abs(unified_pred - y_true))
+
             # Update training set strictly AFTER forecasting cur_d (zero leakage)
-            # For 2026 shocks, subtract known tax_delta so linear model learns pure market response
             known_tax = (
                 float(v2_row.get("tax_delta_vnd") or 0.0)
                 if v2_row is not None
@@ -368,34 +518,55 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
             )
             train_x.append(feat)
             train_y.append((cur_p - prev_p) - known_tax)
+            if is_e10 and cur_d in e5_delta_by_date:
+                past_e10_e5_spread_deltas.append((cur_p - prev_p) - e5_delta_by_date[cur_d])
 
+        cov80, n80 = _compute_coverage(prod_records, "pi80_low", "pi80_high")
+        cov90, n90 = _compute_coverage(prod_records, "pi90_low", "pi90_high")
         by_product[pid] = {
             "naive": compute_metrics(prod_records, "naive_pred"),
             "sarimax_v2": compute_metrics(prod_records, "v2_pred"),
             "v3_direct_adaptive": compute_metrics(prod_records, "v3_pred"),
+            "fixed_5050": compute_metrics(prod_records, "fixed_5050_pred"),
             "unified_v2_v31": compute_metrics(prod_records, "unified_pred"),
+            "conformal_coverage": {
+                "pi80_coverage_pct": cov80,
+                "pi80_n": n80,
+                "pi90_coverage_pct": cov90,
+                "pi90_n": n90,
+            },
         }
 
+    ov_cov80, ov_n80 = _compute_coverage(all_records, "pi80_low", "pi80_high")
+    ov_cov90, ov_n90 = _compute_coverage(all_records, "pi90_low", "pi90_high")
     overall = {
         "naive": compute_metrics(all_records, "naive_pred"),
         "sarimax_v2": compute_metrics(all_records, "v2_pred"),
         "v3_direct_adaptive": compute_metrics(all_records, "v3_pred"),
+        "fixed_5050": compute_metrics(all_records, "fixed_5050_pred"),
         "unified_v2_v31": compute_metrics(all_records, "unified_pred"),
+        "conformal_coverage": {
+            "pi80_coverage_pct": ov_cov80,
+            "pi80_n": ov_n80,
+            "pi90_coverage_pct": ov_cov90,
+            "pi90_n": ov_n90,
+        },
     }
 
     report = {
-        "schema_version": "petrotwin-unified-benchmark-v1",
+        "schema_version": "petrotwin-unified-benchmark-v2",
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "model_name": "PetroTwin Unified (Fixed 50/50 Blend: SARIMAX V2 + V3.1 Direct Δy_t Adaptive)",
+        "model_name": "PetroTwin Unified Adaptive (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI)",
         "leakage_safe": True,
+        "crack_spread_active": crack_spread_active,
         "overall": overall,
         "by_product": by_product,
         "notes": [
             "All features strictly use market observations dated < target_date.",
-            "Fixed equal weights 0.50 * SARIMAX_V2 + 0.50 * V3.1_Direct (zero weight tuning / no 2026 overfitting).",
-            "Weights in V3.1 decay faster (0.90, window=36) when intra-cycle or 3d Brent move >= 8%.",
-            "Known statutory tax_delta_vnd from Tax Policy Engine V2 is added deterministically.",
-            "Zero external dependencies; reproduces cleanly via `python3 src/petrotwin/models/v3_benchmark.py`.",
+            "Dynamic weighting rule (zero 2026 tuning): w_v3=0.50 (<5% |ΔBrent|), 0.65 (5-10%), 0.80 (>=10%).",
+            "E10 RON95-III uses 50/50 spread-pooling with E5 RON92-II ex-ante Δŷ + past 12-cycle spread drift.",
+            "Conformal PI80/PI90 intervals use empirical quantiles of strictly past residuals (last 40 cycles, min n=5).",
+            f"Refined-product crack spreads (RB=F/HO=F): {'ACTIVE' if crack_spread_active else 'NOT FOUND locally (run collectors/refined_products.py)'}.",
         ],
     }
 
@@ -412,7 +583,13 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
         "naive_pred",
         "v2_pred",
         "v3_pred",
+        "fixed_5050_pred",
         "unified_pred",
+        "w_v3",
+        "pi80_low",
+        "pi80_high",
+        "pi90_low",
+        "pi90_high",
         "tax_delta_vnd",
         "regime_shock",
         "brent_cycle_pct",
@@ -429,11 +606,19 @@ def run_benchmark(repo_root: Path) -> dict[str, Any]:
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[3]
     rep = run_benchmark(root)
-    print("=== OVERALL 2026 BENCHMARK (n=%s) ===" % rep["overall"]["naive"]["n"])
-    for k in ("naive", "sarimax_v2", "v3_direct_adaptive", "unified_v2_v31"):
+    print(f"=== OVERALL 2026 BENCHMARK (n={rep['overall']['naive']['n']}, crack_spread={rep['crack_spread_active']}) ===")
+    for k in ("naive", "sarimax_v2", "v3_direct_adaptive", "fixed_5050", "unified_v2_v31"):
         m = rep["overall"][k]
         print(
             f"  {k:20s} MAE={m['mae']:7.2f}  RMSE={m['rmse']:7.2f}  MAPE={m['mape']:5.2f}%  "
             f"DirAcc={m['directional_accuracy']:5.2f}%  TPAcc={m['turning_point_accuracy']}%  "
             f"lag0={m['lag0_corr']}  lag1={m['lag1_corr']}"
         )
+    print("  Conformal coverage:", rep["overall"]["conformal_coverage"])
+    e10 = rep["by_product"].get("gasoline_e10_ron95_iii", {})
+    if e10:
+        print("=== E10 RON95-III 2026 ===")
+        for k in ("naive", "v3_direct_adaptive", "unified_v2_v31"):
+            m = e10[k]
+            print(f"  {k:20s} MAE={m['mae']:7.2f}  RMSE={m['rmse']:7.2f}  DirAcc={m['directional_accuracy']:5.2f}%  lag0={m['lag0_corr']}  lag1={m['lag1_corr']}")
+        print("  E10 coverage:", e10["conformal_coverage"])
