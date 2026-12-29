@@ -38,6 +38,11 @@ import type {
   StatusResponse,
 } from "@/lib/types";
 import { MarketTerminalView } from "./MarketTerminalView";
+import {
+  formatTaxPrimaryValue,
+  resolveEffectiveImportDuty,
+  TaxIntelligenceSection,
+} from "./TaxIntelligenceSection";
 import { MetricCard } from "./MetricCard";
 import {
   MLOpsMonitoringView,
@@ -106,8 +111,9 @@ export function PetroTwinWorkspace() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [selectedProduct, setSelectedProduct] = useState<string>(TARGET_PRODUCTS[1]);
-  const [modelRole, setModelRole] = useState<"primary" | "backup">("primary");
+  const modelRole = "primary" as const;
   const [brentOverride, setBrentOverride] = useState<string>("");
+  const [wtiOverride, setWtiOverride] = useState<string>("");
   const [fxOverride, setFxOverride] = useState<string>("");
   const [isSimulatedResult, setIsSimulatedResult] = useState<boolean>(false);
   const [persistToLog, setPersistToLog] = useState<boolean>(false);
@@ -165,7 +171,94 @@ export function PetroTwinWorkspace() {
   const [statusData, setStatusData] = useState<StatusResponse | null>(null);
   const [productsData, setProductsData] = useState<ProductsOverviewResponse | null>(null);
   const [forecastBatch, setForecastBatch] = useState<ForecastResponse | null>(null);
+  const [spotlightCrude, setSpotlightCrude] = useState<{
+    wti_spot: number | null;
+    wti_date: string | null;
+    brent_wti_spread: number | null;
+  } | null>(null);
+  const [spotlightTax, setSpotlightTax] = useState<{
+    vat: string;
+    ept: string;
+    sct: string;
+    imp: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    petroTwinApi
+      .getCrudeOilMarket(14)
+      .then((res) => {
+        if (active) {
+          setSpotlightCrude({
+            wti_spot: res.latest.wti_spot,
+            wti_date: res.latest.wti_date,
+            brent_wti_spread: res.latest.brent_wti_spread,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let todayIso: string;
+    try {
+      todayIso = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+    } catch {
+      todayIso = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    petroTwinApi
+      .getTaxPolicy(selectedProduct, todayIso)
+      .then((res) => {
+        if (!active) return;
+        const s = res.snapshot;
+        setSpotlightTax({
+          vat: formatTaxPrimaryValue(s.vat, locale),
+          ept: formatTaxPrimaryValue(s.ept, locale),
+          sct: formatTaxPrimaryValue(s.sct, locale),
+          imp: formatTaxPrimaryValue(resolveEffectiveImportDuty(s), locale),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedProduct, locale]);
   const [selectedLoggedRow, setSelectedLoggedRow] = useState<LoggedForecastRow | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<"all" | "reconciled" | "pending" | "backtest">("all");
+  const [historyPage, setHistoryPage] = useState<number>(1);
+  const [includeBacktest, setIncludeBacktest] = useState<boolean>(true);
+  const [backtestRows, setBacktestRows] = useState<LoggedForecastRow[]>([]);
+  const [backtestSummary, setBacktestSummary] = useState<{
+    count: number;
+    eval_count?: number;
+    fallback_excluded?: number;
+    mae: number | null;
+    rmse: number | null;
+    mape: number | null;
+    bias?: number | null;
+    error_std?: number | null;
+    p90_abs_error?: number | null;
+    max_abs_error?: number | null;
+    rmse_mae_ratio?: number | null;
+    naive_mae?: number | null;
+    mae_skill_pct?: number | null;
+    directional_accuracy?: number | null;
+    dir_hits?: number;
+    dir_total?: number;
+    turning_point_accuracy?: number | null;
+    lag0_corr?: number | null;
+    lag1_corr?: number | null;
+  } | null>(null);
+  const [v3Benchmark, setV3Benchmark] = useState<import("@/lib/types").V3BenchmarkResponse | null>(null);
   const [historyData, setHistoryData] = useState<ForecastHistoryResponse | null>(null);
   const [metricsData, setMetricsData] = useState<MonitoringMetricsResponse | null>(null);
   const [reconcileHistory, setReconcileHistory] = useState<ReconciliationHistoryResponse | null>(
@@ -210,13 +303,61 @@ export function PetroTwinWorkspace() {
   }, []);
 
   const loadProductHistory = useCallback(async (pid: string) => {
-    try {
-      const hist = await petroTwinApi.getForecastHistory(pid, 1000, 2000);
-      setHistoryData(hist);
-    } catch {
+    const [histRes, btRes, v3Res] = await Promise.allSettled([
+      petroTwinApi.getForecastHistory(pid, 1000, 2000),
+      petroTwinApi.getBacktestForecasts(pid),
+      petroTwinApi.getV3Benchmark(pid),
+    ]);
+    if (histRes.status === "fulfilled") {
+      setHistoryData(histRes.value);
+    } else {
       setHistoryData(null);
     }
+    if (btRes.status === "fulfilled") {
+      setBacktestRows(btRes.value.rows ?? []);
+      setBacktestSummary(btRes.value.summary ?? null);
+    } else {
+      setBacktestRows([]);
+      setBacktestSummary(null);
+    }
+    if (v3Res.status === "fulfilled") {
+      setV3Benchmark(v3Res.value);
+    } else {
+      setV3Benchmark(null);
+    }
   }, []);
+
+  const combinedForecasts = useMemo(() => {
+    const liveRows = historyData?.continuous_forecasts ?? [];
+    if (!includeBacktest) return liveRows;
+    return [...backtestRows, ...liveRows];
+  }, [historyData, backtestRows, includeBacktest]);
+
+  const combinedOfficial = useMemo(() => {
+    const base = historyData?.official_actuals ?? [];
+    if (!backtestRows.length) return base;
+    const seenDates = new Set(base.map((p) => p.effective_at_local.slice(0, 10)));
+    const maxBaseDate = base.reduce(
+      (max, p) => (p.effective_at_local.slice(0, 10) > max ? p.effective_at_local.slice(0, 10) : max),
+      ""
+    );
+    const extras: typeof base = [];
+    for (const r of backtestRows) {
+      if (r.actual_price === null || r.actual_price === undefined) continue;
+      const d = r.target_effective_at_local.slice(0, 10);
+      if (d > maxBaseDate && !seenDates.has(d)) {
+        seenDates.add(d);
+        extras.push({
+          effective_at_local: r.target_effective_at_local,
+          product_id: r.product_id,
+          price_value: r.actual_price,
+          brent_usd_per_barrel: null,
+          usd_vnd_rate: null,
+        });
+      }
+    }
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [historyData, backtestRows]);
 
   const baseBrent = productsData?.latest_market.brent_usd_per_barrel ?? null;
   const baseFx = productsData?.latest_market.usd_vnd_rate ?? null;
@@ -259,12 +400,18 @@ export function PetroTwinWorkspace() {
         trigger_source: "nextjs_terminal_manual",
       };
       const brentNum = parsedBrentOverride;
+      const wtiNum = wtiOverride.trim() ? Number(wtiOverride.trim()) : null;
+      const validWti = wtiNum !== null && Number.isFinite(wtiNum) && wtiNum > 0 ? wtiNum : null;
       const fxNum = parsedFxOverride;
-      const usedOverride = brentNum !== null || fxNum !== null;
+      const usedOverride = brentNum !== null || validWti !== null || fxNum !== null;
       if (brentNum !== null) {
         payload.brent_usd_per_barrel = brentNum;
         payload.brent_observation_date =
           productsData?.latest_market.brent_observation_date ?? undefined;
+      }
+      if (validWti !== null) {
+        payload.wti_usd_per_barrel = validWti;
+        payload.wti_observation_date = spotlightCrude?.wti_date ?? undefined;
       }
       if (fxNum !== null) {
         payload.usd_vnd_rate = fxNum;
@@ -293,7 +440,9 @@ export function PetroTwinWorkspace() {
     modelRole,
     persistToLog,
     parsedBrentOverride,
+    wtiOverride,
     parsedFxOverride,
+    spotlightCrude,
     productsData,
     selectedProduct,
     loadProductHistory,
@@ -301,6 +450,7 @@ export function PetroTwinWorkspace() {
 
   const resetSimulation = useCallback(async () => {
     setBrentOverride("");
+    setWtiOverride("");
     setFxOverride("");
     if (!isSimulatedResultRef.current) return;
     setIsSimulatedResult(false);
@@ -525,12 +675,12 @@ export function PetroTwinWorkspace() {
               </button>
               <div className="overflow-hidden rounded-md bg-white px-1 py-0.5 dark:bg-black lg:hidden">
                 <Image
-                  src="/petrotwin-logo.jpg"
+                  src="/brand/petrotwin-symbol.svg"
                   alt="PetroTwin"
-                  width={76}
+                  width={32}
                   height={32}
                   priority
-                  className="h-7 w-auto object-contain invert dark:invert-0"
+                  className="h-7 w-auto object-contain dark:invert"
                 />
               </div>
               <div>
@@ -568,9 +718,7 @@ export function PetroTwinWorkspace() {
                   <span className="hidden text-slate-300 dark:text-[#2B3139] lg:inline">·</span>
                   <span className="hidden font-mono text-[11px] text-slate-500 dark:text-[#848E9C] lg:inline">
                     {activeForecast?.scenario_no_bog.model_version ??
-                      (modelRole === "primary"
-                        ? (health?.primary_model_version ?? "SARIMAX")
-                        : (health?.backup_model_version ?? "XGBoost"))}
+                      (health?.primary_model_version ?? "SARIMAX")}
                   </span>
                   {lastUpdated && (
                     <>
@@ -599,23 +747,11 @@ export function PetroTwinWorkspace() {
                 className="!w-56 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
               />
 
-              {/* Liquid Glass Model Selector Dropdown (morphing WebGL2 glass popup) */}
-              <GlassSelect
-                label={<span className="sr-only">{t.selectModelAria}</span>}
-                value={modelRole}
-                onValueChange={(v) => {
-                  if (v === "primary" || v === "backup") {
-                    isSimulatedResultRef.current = false;
-                    setIsSimulatedResult(false);
-                    setModelRole(v);
-                  }
-                }}
-                options={[
-                  { value: "primary", label: t.modelPrimary },
-                  { value: "backup", label: t.modelBackup },
-                ]}
-                className="!w-52 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
-              />
+              {/* SARIMAX-only active forecasting engine indicator (PetroTwin V2) */}
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/60 px-3 font-mono text-xs font-medium text-slate-700 backdrop-blur-md dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-[#EAECEF]">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+                {t.modelPrimary}
+              </span>
 
               {/* Liquid Glass Language Switcher (VI | EN) — overflow-visible per skill rule */}
               <div className="overflow-visible">
@@ -799,8 +935,8 @@ export function PetroTwinWorkspace() {
                   <div className="grid gap-4 xl:grid-cols-12">
                     <div className="xl:col-span-8">
                       <PriceChart
-                        official={historyData?.official_actuals ?? []}
-                        forecasts={historyData?.continuous_forecasts ?? []}
+                        official={combinedOfficial}
+                        forecasts={combinedForecasts}
                         liveForecast={activeForecast}
                         liveForecastedAtUtc={forecastBatch?.forecasted_at_utc ?? null}
                         productId={selectedProduct}
@@ -838,114 +974,247 @@ export function PetroTwinWorkspace() {
                           )}
                         </div>
 
-                        <dl className="mt-4 space-y-3 text-xs">
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">Brent Crude</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                                {effectiveBrent !== null
-                                  ? `${effectiveBrent.toFixed(2)} USD/bbl`
-                                  : t.noData}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {parsedBrentOverride !== null && baseBrent !== null
-                                  ? locale === "en"
-                                    ? `Simulated (base ${baseBrent.toFixed(2)})`
-                                    : `Giả lập (gốc ${baseBrent.toFixed(2)})`
-                                  : (productsData?.latest_market.brent_observation_date ?? "—")}
-                              </div>
-                            </dd>
-                          </div>
+                        {(() => {
+                          const baseWti =
+                            spotlightCrude?.wti_spot !== null &&
+                            spotlightCrude?.wti_spot !== undefined
+                              ? spotlightCrude.wti_spot
+                              : null;
+                          const parsedWti = wtiOverride.trim()
+                            ? Number(wtiOverride.trim())
+                            : null;
+                          const validWtiOverride =
+                            parsedWti !== null && Number.isFinite(parsedWti) && parsedWti > 0
+                              ? parsedWti
+                              : null;
+                          const effectiveWti = validWtiOverride ?? baseWti;
+                          const wtiShock =
+                            baseWti !== null && validWtiOverride !== null
+                              ? Math.round(validWtiOverride - baseWti)
+                              : 0;
+                          const liveSpread =
+                            effectiveBrent !== null && effectiveWti !== null
+                              ? effectiveBrent - effectiveWti
+                              : spotlightCrude?.brent_wti_spread ?? null;
+                          const spreadSimulated =
+                            parsedBrentOverride !== null || validWtiOverride !== null;
+                          const hasBogProb =
+                            activeForecast?.bog_probability?.p_spend !== null &&
+                            activeForecast?.bog_probability?.p_spend !== undefined;
 
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">USD / VND</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                                {effectiveFx !== null
-                                  ? `${Math.round(effectiveFx).toLocaleString(numberLocale)} VND`
-                                  : t.noData}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {parsedFxOverride !== null && baseFx !== null
-                                  ? locale === "en"
-                                    ? `Simulated (base ${Math.round(baseFx).toLocaleString(numberLocale)})`
-                                    : `Giả lập (gốc ${Math.round(baseFx).toLocaleString(numberLocale)})`
-                                  : (productsData?.latest_market.fx_observation_date ?? "—")}
-                              </div>
-                            </dd>
-                          </div>
+                          return (
+                            <>
+                              <dl className="mt-4 space-y-3 text-xs">
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">Brent Crude</dt>
+                                  <dd className="text-right">
+                                    <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                                      {effectiveBrent !== null
+                                        ? `${effectiveBrent.toFixed(2)} USD/bbl`
+                                        : t.noData}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      {parsedBrentOverride !== null && baseBrent !== null
+                                        ? locale === "en"
+                                          ? `Simulated (base ${baseBrent.toFixed(2)})`
+                                          : `Giả lập (gốc ${baseBrent.toFixed(2)})`
+                                        : (productsData?.latest_market.brent_observation_date ?? "—")}
+                                    </div>
+                                  </dd>
+                                </div>
 
-                          <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
-                            <dt className="text-slate-600 dark:text-slate-300">{t.bogProbability}</dt>
-                            <dd className="text-right">
-                              <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                                {activeForecast ? formatPct(activeForecast.bog_probability.p_spend) : "—"}
-                              </div>
-                              <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                                {activeForecast?.bog_probability.predicted_label ?? "N/A"}
-                              </div>
-                            </dd>
-                          </div>
-                        </dl>
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">WTI Crude (Spot)</dt>
+                                  <dd className="text-right">
+                                    <div className="font-mono text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                      {effectiveWti !== null
+                                        ? `${effectiveWti.toFixed(2)} USD/bbl`
+                                        : t.noData}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      {validWtiOverride !== null && baseWti !== null
+                                        ? locale === "en"
+                                          ? `Simulated (base ${baseWti.toFixed(2)})`
+                                          : `Giả lập (gốc ${baseWti.toFixed(2)})`
+                                        : (spotlightCrude?.wti_date ?? "—")}
+                                      {liveSpread !== null
+                                        ? ` · Spread ${liveSpread >= 0 ? "+" : ""}${liveSpread.toFixed(2)}${
+                                            spreadSimulated
+                                              ? locale === "en"
+                                                ? " (sim)"
+                                                : " (giả lập)"
+                                              : ""
+                                          }`
+                                        : ""}
+                                    </div>
+                                  </dd>
+                                </div>
 
-                        {/* Interactive Liquid Glass What-If Sliders */}
-                        <div className="mt-4 space-y-3.5 pt-1">
-                          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            {locale === "en" ? "What-If Shock Simulator" : "Giả lập cú sốc What-If"}
-                          </div>
-                          <RangeSlider
-                            label={locale === "en" ? "Brent shock (USD/bbl)" : "Biến động Brent (USD/bbl)"}
-                            value={brentShock}
-                            onChange={(val) => {
-                              if (baseBrent !== null) {
-                                setBrentOverride(val === 0 ? "" : (baseBrent + val).toFixed(2));
-                              }
-                            }}
-                            min={-15}
-                            max={15}
-                            step={1}
-                            color="#0284c7"
-                            size="sm"
-                            theme={theme}
-                            showValue
-                          />
-                          <RangeSlider
-                            label={locale === "en" ? "USD/VND shock (VND)" : "Biến động USD/VND"}
-                            value={fxShock}
-                            onChange={(val) => {
-                              if (baseFx !== null) {
-                                setFxOverride(val === 0 ? "" : String(Math.round(baseFx + val)));
-                              }
-                            }}
-                            min={-1000}
-                            max={1000}
-                            step={100}
-                            color="#10b981"
-                            size="sm"
-                            theme={theme}
-                            showValue
-                          />
+                                <div className="space-y-1.5 border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">
+                                    {locale === "en" ? "Active Taxes (4 types)" : "Thuế hiện hành (4 loại)"}
+                                  </dt>
+                                  <dd className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">VAT: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.vat ?? "—"}
+                                      </span>
+                                    </div>
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">EPT: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.ept ?? "—"}
+                                      </span>
+                                    </div>
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">SCT: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.sct ?? "—"}
+                                      </span>
+                                    </div>
+                                    <div className="rounded-lg border border-slate-200/70 bg-white/50 px-2 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+                                      <span className="text-slate-500 dark:text-slate-400">NK: </span>
+                                      <span className="font-semibold text-slate-900 dark:text-white">
+                                        {spotlightTax?.imp ?? "—"}
+                                      </span>
+                                    </div>
+                                  </dd>
+                                </div>
 
-                          <div className="flex items-center gap-2 pt-1">
-                            <GlassButton
-                              material="clear"
-                              size="sm"
-                              icon={<RotateCcw className="size-3.5" />}
-                              iconPosition="start"
-                              onClick={() => void resetSimulation()}
-                            >
-                              {t.resetInputs}
-                            </GlassButton>
-                            <GlassButton
-                              material="tinted"
-                              size="sm"
-                              className="flex-1 bg-sky-600 text-white"
-                              onClick={() => void runLiveForecast()}
-                            >
-                              {forecasting ? t.running : t.runForecast}
-                            </GlassButton>
-                          </div>
-                        </div>
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">USD / VND</dt>
+                                  <dd className="text-right">
+                                    <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                                      {effectiveFx !== null
+                                        ? `${Math.round(effectiveFx).toLocaleString(numberLocale)} VND`
+                                        : t.noData}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                      {parsedFxOverride !== null && baseFx !== null
+                                        ? locale === "en"
+                                          ? `Simulated (base ${Math.round(baseFx).toLocaleString(numberLocale)})`
+                                          : `Giả lập (gốc ${Math.round(baseFx).toLocaleString(numberLocale)})`
+                                        : (productsData?.latest_market.fx_observation_date ?? "—")}
+                                    </div>
+                                  </dd>
+                                </div>
+
+                                <div className="flex items-baseline justify-between border-b border-slate-200/70 pb-2.5 dark:border-white/10">
+                                  <dt className="text-slate-600 dark:text-slate-300">
+                                    {hasBogProb
+                                      ? t.bogProbability
+                                      : locale === "en"
+                                        ? "Forecast Engine (V2)"
+                                        : "Mô hình dự báo (V2)"}
+                                  </dt>
+                                  <dd className="text-right">
+                                    {hasBogProb && activeForecast ? (
+                                      <>
+                                        <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+                                          {formatPct(activeForecast.bog_probability.p_spend)}
+                                        </div>
+                                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                          {activeForecast.bog_probability.predicted_label ?? "—"}
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <div className="font-mono text-sm font-semibold text-sky-600 dark:text-sky-400">
+                                          {health?.primary_model_version ?? "SARIMAX V2"}
+                                        </div>
+                                        <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                          {isSimulatedResult
+                                            ? locale === "en"
+                                              ? "What-If mode"
+                                              : "Đang giả lập"
+                                            : locale === "en"
+                                              ? "Tax Engine V2 · Rule-based"
+                                              : "Tax Engine V2 · Sẵn sàng"}
+                                        </div>
+                                      </>
+                                    )}
+                                  </dd>
+                                </div>
+                              </dl>
+
+                              {/* Interactive Liquid Glass What-If Sliders */}
+                              <div className="mt-4 space-y-3.5 pt-1">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                  {locale === "en" ? "What-If Shock Simulator" : "Giả lập cú sốc What-If"}
+                                </div>
+                                <RangeSlider
+                                  label={locale === "en" ? "Brent shock (USD/bbl)" : "Biến động Brent (USD/bbl)"}
+                                  value={brentShock}
+                                  onChange={(val) => {
+                                    if (baseBrent !== null) {
+                                      setBrentOverride(val === 0 ? "" : (baseBrent + val).toFixed(2));
+                                    }
+                                  }}
+                                  min={-15}
+                                  max={15}
+                                  step={1}
+                                  color="#0284c7"
+                                  size="sm"
+                                  theme={theme}
+                                  showValue
+                                />
+                                {baseWti !== null && (
+                                  <RangeSlider
+                                    label={locale === "en" ? "WTI shock (USD/bbl)" : "Biến động WTI (USD/bbl)"}
+                                    value={wtiShock}
+                                    onChange={(val) => {
+                                      setWtiOverride(val === 0 ? "" : (baseWti + val).toFixed(2));
+                                    }}
+                                    min={-15}
+                                    max={15}
+                                    step={1}
+                                    color="#059669"
+                                    size="sm"
+                                    theme={theme}
+                                    showValue
+                                  />
+                                )}
+                                <RangeSlider
+                                  label={locale === "en" ? "USD/VND shock (VND)" : "Biến động USD/VND"}
+                                  value={fxShock}
+                                  onChange={(val) => {
+                                    if (baseFx !== null) {
+                                      setFxOverride(val === 0 ? "" : String(Math.round(baseFx + val)));
+                                    }
+                                  }}
+                                  min={-1000}
+                                  max={1000}
+                                  step={100}
+                                  color="#10b981"
+                                  size="sm"
+                                  theme={theme}
+                                  showValue
+                                />
+
+                                <div className="flex items-center gap-2 pt-1">
+                                  <GlassButton
+                                    material="clear"
+                                    size="sm"
+                                    icon={<RotateCcw className="size-3.5" />}
+                                    iconPosition="start"
+                                    onClick={() => void resetSimulation()}
+                                  >
+                                    {t.resetInputs}
+                                  </GlassButton>
+                                  <GlassButton
+                                    material="tinted"
+                                    size="sm"
+                                    className="flex-1 bg-sky-600 text-white"
+                                    onClick={() => void runLiveForecast()}
+                                  >
+                                    {forecasting ? t.running : t.runForecast}
+                                  </GlassButton>
+                                </div>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </GlassCard>
 
                       <div className="glass-panel rounded-2xl p-4">
@@ -956,9 +1225,7 @@ export function PetroTwinWorkspace() {
                           <div className="flex items-center justify-between">
                             <dt className="text-slate-500 dark:text-[#848E9C]">{t.modelLabel}</dt>
                             <dd className="font-mono font-medium text-slate-900 dark:text-[#EAECEF]">
-                              {modelRole === "primary"
-                                ? (health?.primary_model_version ?? "SARIMAX")
-                                : (health?.backup_model_version ?? "XGBoost")}
+                              {health?.primary_model_version ?? "SARIMAX"}
                             </dd>
                           </div>
                           <div className="flex items-center justify-between">
@@ -966,7 +1233,7 @@ export function PetroTwinWorkspace() {
                               {locale === "en" ? "Logged points" : "Điểm dự báo"}
                             </dt>
                             <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-[#EAECEF]">
-                              {(historyData?.continuous_forecasts ?? []).length}
+                              {combinedForecasts.length}
                             </dd>
                           </div>
                           <div className="flex items-center justify-between">
@@ -974,13 +1241,281 @@ export function PetroTwinWorkspace() {
                               {locale === "en" ? "Actual history" : "Lịch sử giá thật"}
                             </dt>
                             <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-[#EAECEF]">
-                              {(historyData?.official_actuals ?? []).length}
+                              {combinedOfficial.length}
                             </dd>
                           </div>
                         </dl>
                       </div>
                     </aside>
                   </div>
+
+                  {/* Model Verification Metrics: Accuracy, Stability, Tail Risk & Timing */}
+                  {backtestSummary && (
+                    <div className="glass-panel space-y-4 rounded-2xl p-5 font-sans">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
+                        <div>
+                          <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+                            {locale === "en"
+                              ? `Model Accuracy & Stability · ${getProductLabel(selectedProduct, locale)}`
+                              : `Đánh giá độ chính xác & ổn định · ${getProductLabel(selectedProduct, locale)}`}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                            {locale === "en"
+                              ? `Scored on n=${backtestSummary.eval_count ?? backtestSummary.count} real cycles (Unified Adaptive + valid OOF)`
+                              : `Tính trên n=${backtestSummary.eval_count ?? backtestSummary.count} kỳ thực tế (Unified Adaptive + OOF hợp lệ)`}
+                            {(backtestSummary.fallback_excluded ?? 0) > 0
+                              ? locale === "en"
+                                ? ` · ${backtestSummary.fallback_excluded} cold-start fallback rows excluded from KPI`
+                                : ` · đã loại ${backtestSummary.fallback_excluded} kỳ cold-start fallback khỏi KPI`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {backtestSummary.mae_skill_pct !== null &&
+                            backtestSummary.mae_skill_pct !== undefined && (
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                                  backtestSummary.mae_skill_pct > 0
+                                    ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                }`}
+                              >
+                                {locale === "en"
+                                  ? `Skill vs Naive: ${backtestSummary.mae_skill_pct > 0 ? "+" : ""}${backtestSummary.mae_skill_pct.toFixed(1)}%`
+                                  : `So với Naive: ${backtestSummary.mae_skill_pct > 0 ? "+" : ""}${backtestSummary.mae_skill_pct.toFixed(1)}%`}
+                              </span>
+                            )}
+                          <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                            {locale === "en" ? "Real Data · No Leakage" : "Dữ liệu thật · Không leakage"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Tier 1: Accuracy & Trend */}
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                          {locale === "en" ? "Accuracy & Trend" : "1. Độ chính xác & xu hướng"}
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <MetricCard
+                            label={locale === "en" ? "MAE" : "MAE · Sai số tuyệt đối TB"}
+                            value={
+                              backtestSummary.mae !== null
+                                ? `${Math.round(backtestSummary.mae).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={
+                              backtestSummary.naive_mae !== null &&
+                              backtestSummary.naive_mae !== undefined
+                                ? `Naive: ${Math.round(backtestSummary.naive_mae).toLocaleString(numberLocale)} đ`
+                                : selectedUnit
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "RMSE" : "RMSE · Nhạy cú sốc"}
+                            value={
+                              backtestSummary.rmse !== null
+                                ? `${Math.round(backtestSummary.rmse).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={
+                              backtestSummary.rmse_mae_ratio !== null &&
+                              backtestSummary.rmse_mae_ratio !== undefined
+                                ? `RMSE/MAE: ${backtestSummary.rmse_mae_ratio.toFixed(2)}`
+                                : selectedUnit
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "MAPE" : "MAPE · Sai số % TB"}
+                            value={
+                              backtestSummary.mape !== null
+                                ? `${backtestSummary.mape.toFixed(2)}%`
+                                : "—"
+                            }
+                            sublabel={
+                              locale === "en"
+                                ? `n=${backtestSummary.eval_count ?? backtestSummary.count} valid cycles`
+                                : `n=${backtestSummary.eval_count ?? backtestSummary.count} kỳ hợp lệ`
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Directional Accuracy" : "Độ chính xác xu hướng"}
+                            value={
+                              backtestSummary.directional_accuracy !== null &&
+                              backtestSummary.directional_accuracy !== undefined
+                                ? `${backtestSummary.directional_accuracy.toFixed(1)}%`
+                                : "—"
+                            }
+                            sublabel={
+                              backtestSummary.dir_total
+                                ? `${backtestSummary.dir_hits ?? 0}/${backtestSummary.dir_total} · Lag-0: ${(backtestSummary.lag0_corr ?? 0).toFixed(2)} · Lag-1: ${(backtestSummary.lag1_corr ?? 0).toFixed(2)}`
+                                : locale === "en"
+                                  ? "Direction hit rate"
+                                  : "Tỷ lệ đoán đúng chiều"
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      {/* Tier 2: Stability & Tail Risk */}
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                          {locale === "en" ? "Stability & Tail Risk" : "2. Độ ổn định & rủi ro đuôi"}
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <MetricCard
+                            label={locale === "en" ? "Bias (Mean Error)" : "Bias · Lệch TB (Dự − Thực)"}
+                            value={
+                              backtestSummary.bias !== null && backtestSummary.bias !== undefined
+                                ? `${backtestSummary.bias > 0 ? "+" : ""}${Math.round(backtestSummary.bias).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "Closer to 0 = unbiased" : "Càng gần 0 càng cân bằng"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Error Std (σ)" : "Độ lệch chuẩn sai số (σ)"}
+                            value={
+                              backtestSummary.error_std !== null &&
+                              backtestSummary.error_std !== undefined
+                                ? `${Math.round(backtestSummary.error_std).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "Dispersion across cycles" : "Độ phân tán giữa các kỳ"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "P90 |Error|" : "P90 |Sai số|"}
+                            value={
+                              backtestSummary.p90_abs_error !== null &&
+                              backtestSummary.p90_abs_error !== undefined
+                                ? `${Math.round(backtestSummary.p90_abs_error).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "90% of cycles ≤ this" : "90% kỳ sai số dưới mức này"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Max |Error|" : "Max |Sai số| (Cú sốc)"}
+                            value={
+                              backtestSummary.max_abs_error !== null &&
+                              backtestSummary.max_abs_error !== undefined
+                                ? `${Math.round(backtestSummary.max_abs_error).toLocaleString(numberLocale)} đ`
+                                : "—"
+                            }
+                            sublabel={locale === "en" ? "Worst single cycle" : "Kỳ lệch lớn nhất"}
+                          />
+                        </div>
+                      </div>
+
+                      {v3Benchmark && (
+                        <div className="border-t border-slate-200/70 pt-4 dark:border-white/[0.08]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+                            <div>
+                              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#EAECEF]">
+                                {locale === "en"
+                                  ? `2026 Model Benchmark (${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Overall"})`
+                                  : `So sánh mô hình năm 2026 (${v3Benchmark.product_metrics ? getProductLabel(selectedProduct, locale) : "Tổng hợp"})`}
+                              </h4>
+                              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#848E9C]">
+                                {locale === "en"
+                                  ? "Shock-aware V2+V3.1 blend (w_v3=0.50/0.65/0.80 by |ΔBrent|) + E10/E5 spread-pooling + conformal PI"
+                                  : "Tổng hợp thích ứng theo cú sốc Brent (w_v3=0.50/0.65/0.80) + E10/E5 spread-pooling + khoảng tin cậy conformal"}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {(() => {
+                                const cov = (v3Benchmark.product_metrics ?? v3Benchmark.overall).conformal_coverage;
+                                if (!cov || cov.pi80_coverage_pct === null) return null;
+                                return (
+                                  <span className="rounded-full border border-violet-400/40 bg-violet-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-violet-700 dark:text-violet-300">
+                                    {`PI80: ${cov.pi80_coverage_pct.toFixed(1)}% · PI90: ${(cov.pi90_coverage_pct ?? 0).toFixed(1)}% (n=${cov.pi80_n})`}
+                                  </span>
+                                );
+                              })()}
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                                  v3Benchmark.crack_spread_active
+                                    ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                    : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                }`}
+                              >
+                                {v3Benchmark.crack_spread_active
+                                  ? "Crack Spread: ON"
+                                  : locale === "en"
+                                    ? "Crack Spread: pending RB=F/HO=F"
+                                    : "Crack Spread: chờ tải RB=F/HO=F"}
+                              </span>
+                            </div>
+                          </div>
+                          {(() => {
+                            const set = v3Benchmark.product_metrics ?? v3Benchmark.overall;
+                            const rows = [
+                              { name: "Naive (y_prev)", m: set.naive, highlight: false },
+                              { name: "SARIMAX V2 (W4 + Tax)", m: set.sarimax_v2, highlight: false },
+                              { name: "V3.1 Direct Δy_t Adaptive", m: set.v3_direct_adaptive, highlight: false },
+                              ...(set.fixed_5050
+                                ? [{ name: "Unified Fixed (50% V2 + 50% V3.1)", m: set.fixed_5050, highlight: false }]
+                                : []),
+                              ...(set.unified_v2_v31
+                                ? [{ name: "PetroTwin Unified Adaptive (Shock-Aware)", m: set.unified_v2_v31, highlight: true }]
+                                : []),
+                            ];
+                            return (
+                              <div className="mt-1 overflow-x-auto">
+                                <table className="w-full text-left font-mono text-xs tabular-nums">
+                                  <thead>
+                                    <tr className="border-b border-slate-200/80 font-sans text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-[#1E232D] dark:text-[#848E9C]">
+                                      <th className="py-2 pr-3">{locale === "en" ? "Model" : "Mô hình"}</th>
+                                      <th className="py-2 pr-3 text-right">MAE</th>
+                                      <th className="py-2 pr-3 text-right">RMSE</th>
+                                      <th className="py-2 pr-3 text-right">MAPE</th>
+                                      <th className="py-2 pr-3 text-right">Dir. Acc</th>
+                                      <th className="py-2 pr-3 text-right">Turning Pt</th>
+                                      <th className="py-2 pr-3 text-right">Lag-0 corr</th>
+                                      <th className="py-2 text-right">Lag-1 corr</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 dark:divide-[#1E232D]">
+                                    {rows.map((row) => (
+                                      <tr
+                                        key={row.name}
+                                        className={
+                                          row.highlight
+                                            ? "bg-emerald-500/10 font-semibold text-emerald-800 dark:text-emerald-200"
+                                            : "text-slate-700 dark:text-[#EAECEF]"
+                                        }
+                                      >
+                                        <td className="py-2.5 pr-3 font-sans">{row.name}</td>
+                                        <td className="py-2.5 pr-3 text-right">
+                                          {row.m.mae !== null ? `${Math.round(row.m.mae).toLocaleString(numberLocale)} đ` : "—"}
+                                        </td>
+                                        <td className="py-2.5 pr-3 text-right">
+                                          {row.m.rmse !== null ? `${Math.round(row.m.rmse).toLocaleString(numberLocale)} đ` : "—"}
+                                        </td>
+                                        <td className="py-2.5 pr-3 text-right">
+                                          {row.m.mape !== null ? `${row.m.mape.toFixed(2)}%` : "—"}
+                                        </td>
+                                        <td className="py-2.5 pr-3 text-right">
+                                          {row.m.directional_accuracy !== null ? `${row.m.directional_accuracy.toFixed(1)}%` : "—"}
+                                        </td>
+                                        <td className="py-2.5 pr-3 text-right">
+                                          {row.m.turning_point_accuracy !== null ? `${row.m.turning_point_accuracy.toFixed(1)}%` : "—"}
+                                        </td>
+                                        <td className="py-2.5 pr-3 text-right">
+                                          {row.m.lag0_corr !== null ? row.m.lag0_corr.toFixed(3) : "—"}
+                                        </td>
+                                        <td className="py-2.5 text-right">
+                                          {row.m.lag1_corr !== null ? row.m.lag1_corr.toFixed(3) : "—"}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Compact Forecast History Table directly below Chart */}
                   <div className="glass-panel rounded-2xl p-4">
@@ -998,7 +1533,7 @@ export function PetroTwinWorkspace() {
                         {t.quickTabs.viewHistory}
                       </button>
                     </div>
-                    {(historyData?.continuous_forecasts ?? []).length === 0 ? (
+                    {combinedForecasts.length === 0 ? (
                       <p className="py-5 text-center text-xs text-slate-500 dark:text-[#848E9C]">
                         {locale === "en"
                           ? "No persisted forecast history for this product yet."
@@ -1025,7 +1560,7 @@ export function PetroTwinWorkspace() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 font-mono tabular-nums dark:divide-[#1E232D]">
-                            {[...(historyData?.continuous_forecasts ?? [])]
+                            {[...combinedForecasts]
                               .reverse()
                               .slice(0, 8)
                               .map((row) => (
@@ -1241,28 +1776,46 @@ export function PetroTwinWorkspace() {
                       </div>
                     </details>
                   </div>
+                  <TaxIntelligenceSection
+                    mode="overview"
+                    productId={selectedProduct}
+                    locale={locale}
+                  />
                 </section>
               )}
 
               {/* 02 · MARKET TRADING TERMINAL */}
               {section === "market" && (
-                <MarketTerminalView
-                  selectedProduct={selectedProduct}
-                  onSelectProduct={setSelectedProduct}
-                  productsData={productsData}
-                  official={historyData?.official_actuals ?? []}
-                  forecasts={historyData?.continuous_forecasts ?? []}
-                  activeForecast={activeForecast}
-                  forecastBatch={forecastBatch}
-                  unitCode={selectedUnit}
-                  locale={locale}
-                  theme={theme}
-                />
+                <div className="space-y-4">
+                  <MarketTerminalView
+                    selectedProduct={selectedProduct}
+                    onSelectProduct={setSelectedProduct}
+                    productsData={productsData}
+                    official={combinedOfficial}
+                    forecasts={combinedForecasts}
+                    activeForecast={activeForecast}
+                    forecastBatch={forecastBatch}
+                    unitCode={selectedUnit}
+                    locale={locale}
+                    theme={theme}
+                  />
+                  <TaxIntelligenceSection
+                    mode="market"
+                    productId={selectedProduct}
+                    locale={locale}
+                  />
+                </div>
               )}
 
               {/* 03 · PRICE FORECAST (Unified Liquid Glass Panel & WebGL2 Controls) */}
               {section === "forecast" && (
                 <section className="space-y-4">
+                  <TaxIntelligenceSection
+                    mode="forecast"
+                    productId={selectedProduct}
+                    locale={locale}
+                    baselineForecastPrice={activeForecast?.scenario_no_bog.predicted_price ?? null}
+                  />
                   {/* Execution Parameters (Optional Brent/FX Overrides + persist_to_log) */}
                   <div className="glass-panel rounded-2xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1274,8 +1827,8 @@ export function PetroTwinWorkspace() {
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                           {locale === "en"
-                            ? "Optionally override Brent Crude or USD/VND before triggering a live forecast."
-                            : "Tùy chọn nhập giá Brent hoặc tỷ giá USD/VND giả lập trước khi chạy dự báo trực tiếp."}
+                            ? "Optionally override Brent Crude, WTI Crude, or USD/VND before triggering a live forecast."
+                            : "Tùy chọn nhập giá dầu Brent, WTI hoặc tỷ giá USD/VND giả lập trước khi chạy dự báo trực tiếp."}
                         </p>
                       </div>
                       <span className="rounded-full border border-slate-200/80 bg-white/60 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-300">
@@ -1283,7 +1836,7 @@ export function PetroTwinWorkspace() {
                       </span>
                     </div>
 
-                    <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5">
                       <div>
                         <label
                           htmlFor="brent-override"
@@ -1309,6 +1862,34 @@ export function PetroTwinWorkspace() {
                           value={brentOverride}
                           onValueChange={(val) => setBrentOverride(val)}
                           clearLabel={locale === "en" ? "Clear Brent" : "Xóa giá Brent"}
+                          className="w-full"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="wti-override"
+                          className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-zinc-300"
+                        >
+                          {locale === "en"
+                            ? "WTI Override (USD/bbl, optional)"
+                            : "Giá dầu WTI giả lập (USD/thùng)"}
+                        </label>
+                        <GlassInput
+                          id="wti-override"
+                          size="sm"
+                          type="number"
+                          step="0.1"
+                          placeholder={
+                            spotlightCrude?.wti_spot !== undefined && spotlightCrude?.wti_spot !== null
+                              ? String(spotlightCrude.wti_spot)
+                              : locale === "en"
+                                ? "Auto (latest WTI)"
+                                : "Mặc định (WTI mới nhất)"
+                          }
+                          value={wtiOverride}
+                          onValueChange={(val) => setWtiOverride(val)}
+                          clearLabel={locale === "en" ? "Clear WTI" : "Xóa giá WTI"}
                           className="w-full"
                         />
                       </div>
@@ -1354,7 +1935,7 @@ export function PetroTwinWorkspace() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {(brentOverride || fxOverride || isSimulatedResult) && (
+                        {(brentOverride || wtiOverride || fxOverride || isSimulatedResult) && (
                           <GlassButton
                             size="sm"
                             aria-label={t.resetInputs}
@@ -1486,8 +2067,8 @@ export function PetroTwinWorkspace() {
               {section === "history" && (
                 <section className="space-y-4">
                   <PriceChart
-                    official={historyData?.official_actuals ?? []}
-                    forecasts={historyData?.continuous_forecasts ?? []}
+                    official={combinedOfficial}
+                    forecasts={combinedForecasts}
                     liveForecast={activeForecast}
                     liveForecastedAtUtc={forecastBatch?.forecasted_at_utc ?? null}
                     productId={selectedProduct}
@@ -1496,83 +2077,436 @@ export function PetroTwinWorkspace() {
                     locale={locale}
                     theme={theme}
                   />
-                  <div className="glass-panel rounded-2xl p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
-                        {locale === "en"
-                          ? `FORECAST_LOG RECORDS (${historyData?.continuous_forecasts?.length ?? 0}) — CLICK TO INSPECT BOG SCENARIOS`
-                          : `NHẬT KÝ DỰ BÁO (${historyData?.continuous_forecasts?.length ?? 0} BẢN GHI) — CHỌN ĐỂ XEM KỊCH BẢN BOG`}
-                      </span>
-                    </div>
-                    {!historyData?.continuous_forecasts?.length ? (
-                      <div className="mt-3">
-                        <EmptyPanel
-                          message={
-                            locale === "en"
-                              ? "No persisted forecast records found for this product yet."
-                              : "Chưa có bản ghi dự báo nào được lưu cho mặt hàng này."
-                          }
-                        />
-                      </div>
-                    ) : (
-                      <div className="mt-3 overflow-x-auto">
-                        <table className="min-w-full divide-y divide-slate-200/70 text-left text-xs dark:divide-white/[0.08]">
-                          <thead className="font-mono text-[10px] uppercase text-slate-500 dark:text-zinc-400">
-                            <tr>
-                              <th className="py-2 pr-3">Forecast ID</th>
-                              <th className="py-2 pr-3">{locale === "en" ? "Created (UTC)" : "Tạo lúc (UTC)"}</th>
-                              <th className="py-2 pr-3">{locale === "en" ? "Target" : "Kỳ mục tiêu"}</th>
-                              <th className="py-2 pr-3 text-right">{locale === "en" ? "No-BOG" : "Không BOG"}</th>
-                              <th className="py-2 pr-3 text-right">{locale === "en" ? "With-BOG" : "Có BOG"}</th>
-                              <th className="py-2 pr-3 text-right">{locale === "en" ? "Actual" : "Thực tế"}</th>
-                              <th className="py-2 pr-3">{locale === "en" ? "Status" : "Trạng thái"}</th>
-                              <th className="py-2 text-right">{locale === "en" ? "Inspect" : "Chi tiết"}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100/80 font-mono text-[11px] tabular-nums dark:divide-white/[0.06]">
-                            {historyData.continuous_forecasts.slice(0, 30).map((row) => (
-                              <tr
-                                key={row.forecast_id}
-                                className="transition-colors hover:bg-white/50 dark:hover:bg-white/[0.04]"
+                  {(() => {
+                    const PAGE_SIZE = 12;
+                    const parseSortTime = (value: string | null | undefined) => {
+                      if (!value) return 0;
+                      const parsed = Date.parse(value);
+                      return Number.isFinite(parsed) ? parsed : 0;
+                    };
+                    const allRows = [...combinedForecasts].sort((a, b) => {
+                      const targetDiff =
+                        parseSortTime(b.target_effective_at_local) -
+                        parseSortTime(a.target_effective_at_local);
+                      if (targetDiff !== 0) return targetDiff;
+                      const createdDiff =
+                        parseSortTime(b.forecasted_at_utc) -
+                        parseSortTime(a.forecasted_at_utc);
+                      if (createdDiff !== 0) return createdDiff;
+                      return b.forecast_id.localeCompare(a.forecast_id);
+                    });
+                    const isBacktest = (r: LoggedForecastRow) => r.status.startsWith("backtest_");
+                    const isReconciledRow = (r: LoggedForecastRow) =>
+                      r.status.toLowerCase().includes("reconcil") || r.actual_price !== null;
+                    const backtestOnlyRows = allRows.filter(isBacktest);
+                    const reconciledRows = allRows.filter(isReconciledRow);
+                    const pendingRows = allRows.filter((r) => !isReconciledRow(r));
+                    const absErrors = reconciledRows
+                      .map((r) =>
+                        typeof r.abs_error === "number" && Number.isFinite(r.abs_error)
+                          ? r.abs_error
+                          : r.actual_price !== null
+                            ? Math.abs(r.actual_price - r.scenario_no_bog)
+                            : null
+                      )
+                      .filter((v): v is number => v !== null);
+                    const avgMae =
+                      absErrors.length > 0
+                        ? absErrors.reduce((acc, v) => acc + v, 0) / absErrors.length
+                        : null;
+                    const visibleRows =
+                      historyFilter === "reconciled"
+                        ? reconciledRows
+                        : historyFilter === "pending"
+                          ? pendingRows
+                          : historyFilter === "backtest"
+                            ? backtestOnlyRows
+                            : allRows;
+
+                    const totalPages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
+                    const currentPage = Math.min(Math.max(1, historyPage), totalPages);
+                    const startIdx = (currentPage - 1) * PAGE_SIZE;
+                    const endIdx = Math.min(startIdx + PAGE_SIZE, visibleRows.length);
+                    const pagedRows = visibleRows.slice(startIdx, endIdx);
+
+                    return (
+                      <div className="space-y-4">
+                        {/* Acceptance KPI Summary Strip */}
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <MetricCard
+                            label={locale === "en" ? "Total Forecasts" : "Tổng bản ghi dự đoán"}
+                            value={String(allRows.length)}
+                            sublabel={`${getProductLabel(selectedProduct, locale)} · Backtest: ${backtestRows.length}`}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "With Actual Price" : "Có giá thực tế đối chiếu"}
+                            value={String(reconciledRows.length)}
+                            sublabel={
+                              allRows.length > 0
+                                ? `${((reconciledRows.length / allRows.length) * 100).toFixed(1)}%`
+                                : "0%"
+                            }
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "Pending Actual" : "Chờ đối soát"}
+                            value={String(pendingRows.length)}
+                            sublabel={locale === "en" ? "Awaiting official price" : "Chờ giá công bố"}
+                          />
+                          <MetricCard
+                            label={locale === "en" ? "History MAE" : "Sai số tuyệt đối TB (MAE)"}
+                            value={avgMae !== null ? formatVnd(avgMae, "") : "—"}
+                            sublabel={selectedUnit}
+                          />
+                        </div>
+
+                        <div className="glass-panel rounded-2xl p-5 font-sans">
+                          {/* Row 1: Title + Primary Actions */}
+                          <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+                            <div>
+                              <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+                                {locale === "en"
+                                  ? "Forecast & Reconciliation Log"
+                                  : "Lịch sử dự đoán & đối soát"}
+                              </h3>
+                              <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                                {locale === "en"
+                                  ? `Sorted newest → oldest · ${visibleRows.length} matching records`
+                                  : `Sắp xếp mới nhất → trễ nhất · ${visibleRows.length}/${allRows.length} bản ghi`}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void loadProductHistory(selectedProduct)}
+                                className="rounded-full border border-slate-300/80 bg-white/75 px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-all duration-150 hover:border-sky-400 hover:bg-white hover:text-sky-700 active:scale-[0.98] dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-sky-400/60 dark:hover:bg-white/[0.1]"
                               >
-                                <td className="py-2 pr-3 text-slate-900 dark:text-white">{row.forecast_id}</td>
-                                <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
-                                  {formatShortTime(row.forecasted_at_utc)}
-                                </td>
-                                <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">
-                                  {formatShortTime(row.target_effective_at_local)}
-                                </td>
-                                <td className="py-2 pr-3 text-right font-semibold text-sky-700 dark:text-sky-300">
-                                  {formatVnd(row.scenario_no_bog, "")}
-                                </td>
-                                <td className="py-2 pr-3 text-right text-slate-600 dark:text-zinc-300">
-                                  {row.scenario_with_bog !== null
-                                    ? formatVnd(row.scenario_with_bog, "")
-                                    : "—"}
-                                </td>
-                                <td className="py-2 pr-3 text-right text-emerald-700 dark:text-emerald-400">
-                                  {row.actual_price !== null ? formatVnd(row.actual_price, "") : "—"}
-                                </td>
-                                <td className="py-2 pr-3 text-slate-500 dark:text-zinc-400">{row.status}</td>
-                                <td className="py-2 text-right">
+                                {locale === "en" ? "Refresh" : "Làm mới"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={forecasting}
+                                onClick={() => void runLiveForecast()}
+                                className="rounded-full bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-sky-500 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {forecasting
+                                  ? locale === "en"
+                                    ? "Predicting..."
+                                    : "Đang dự đoán..."
+                                  : locale === "en"
+                                    ? "Run Model Forecast"
+                                    : "Chạy dự đoán & lưu"}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Row 2: Filters + Backtest Toggle */}
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-y border-slate-200/70 py-2.5 dark:border-white/[0.08]">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {(
+                                [
+                                  ["all", locale === "en" ? "All" : "Tất cả", allRows.length],
+                                  ["backtest", "Backtest / OOF", backtestOnlyRows.length],
+                                  [
+                                    "reconciled",
+                                    locale === "en" ? "Matched" : "Đã đối chiếu",
+                                    reconciledRows.length,
+                                  ],
+                                  [
+                                    "pending",
+                                    locale === "en" ? "Pending" : "Chờ đối soát",
+                                    pendingRows.length,
+                                  ],
+                                ] as const
+                              ).map(([key, label, count]) => (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  onClick={() => {
+                                    setHistoryFilter(key);
+                                    setHistoryPage(1);
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
+                                    historyFilter === key
+                                      ? "bg-sky-600 text-white shadow-sm"
+                                      : "border border-slate-200/80 bg-white/60 text-slate-600 hover:border-sky-400/70 hover:text-sky-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-sky-400/50 dark:hover:text-sky-300"
+                                  }`}
+                                >
+                                  <span>{label}</span>
+                                  <span
+                                    className={`font-mono text-[10px] tabular-nums ${
+                                      historyFilter === key
+                                        ? "text-sky-100"
+                                        : "text-slate-400 dark:text-zinc-500"
+                                    }`}
+                                  >
+                                    {count}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 transition-colors hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white">
+                              <input
+                                type="checkbox"
+                                checked={includeBacktest}
+                                onChange={(e) => {
+                                  setIncludeBacktest(e.target.checked);
+                                  setHistoryPage(1);
+                                }}
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                              />
+                              <span>
+                                {locale === "en"
+                                  ? `Include Train/Val (${backtestRows.length})`
+                                  : `Hiện dữ liệu kiểm chứng (${backtestRows.length})`}
+                              </span>
+                            </label>
+                          </div>
+
+                          {!visibleRows.length ? (
+                            <div className="mt-4">
+                              <EmptyPanel
+                                message={
+                                  locale === "en"
+                                    ? "No forecast records match this filter. Click 'Run Model Forecast' to generate a new prediction."
+                                    : "Chưa có bản ghi dự đoán phù hợp. Nhấn 'Chạy dự đoán & lưu' để model dự đoán ngay và lưu vào lịch sử."
+                                }
+                              />
+                            </div>
+                          ) : (
+                            <>
+                              <div className="mt-2 overflow-x-auto">
+                                <table className="min-w-full divide-y divide-slate-200/70 text-left dark:divide-white/[0.08]">
+                                  <thead className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                                    <tr>
+                                      <th className="py-3 pr-4">
+                                        {locale === "en" ? "Target Date" : "Kỳ điều chỉnh"}
+                                      </th>
+                                      <th className="py-3 pr-4">
+                                        {locale === "en" ? "Model" : "Mô hình"}
+                                      </th>
+                                      <th className="py-3 pr-4 text-right">
+                                        {locale === "en" ? "Predicted" : "Giá dự báo"}
+                                      </th>
+                                      <th className="py-3 pr-4 text-right">
+                                        {locale === "en" ? "Actual" : "Giá thực tế"}
+                                      </th>
+                                      <th
+                                        className="py-3 pr-4 text-right"
+                                        title={
+                                          locale === "en"
+                                            ? "Predicted minus Actual (VND and %)"
+                                            : "Giá dự báo trừ Giá thực tế (VND và %)"
+                                        }
+                                      >
+                                        {locale === "en" ? "Error (P − A)" : "Sai số (Dự − Thực)"}
+                                      </th>
+                                      <th className="py-3 pr-4">
+                                        {locale === "en" ? "Status" : "Trạng thái"}
+                                      </th>
+                                      <th className="py-3 text-right">
+                                        {locale === "en" ? "Details" : "Chi tiết"}
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100/80 text-xs dark:divide-white/[0.06]">
+                                    {pagedRows.map((row) => {
+                                      const signedDiff =
+                                        row.actual_price !== null
+                                          ? row.scenario_no_bog - row.actual_price
+                                          : null;
+                                      const absErr =
+                                        typeof row.abs_error === "number" &&
+                                        Number.isFinite(row.abs_error)
+                                          ? row.abs_error
+                                          : signedDiff !== null
+                                            ? Math.abs(signedDiff)
+                                            : null;
+                                      const pctErr =
+                                        signedDiff !== null &&
+                                        row.actual_price !== null &&
+                                        row.actual_price > 0
+                                          ? (signedDiff / row.actual_price) * 100
+                                          : null;
+                                      const isReconciled = row.status
+                                        .toLowerCase()
+                                        .includes("reconcil");
+                                      const isBacktestOof = row.status === "backtest_oof";
+                                      const isBacktest2026 = row.status === "backtest_2026";
+                                      const isBacktestV3 =
+                                        row.status === "backtest_v3_2026" ||
+                                        row.status === "backtest_unified_2026";
+                                      const isBacktestUnified =
+                                        row.status === "backtest_unified_2026";
+                                      return (
+                                        <tr
+                                          key={row.forecast_id}
+                                          className="transition-colors duration-150 hover:bg-white/60 dark:hover:bg-white/[0.04]"
+                                        >
+                                          <td className="py-3 pr-4 align-middle">
+                                            <div className="font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-white">
+                                              {formatShortTime(row.target_effective_at_local)}
+                                            </div>
+                                            <div className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500">
+                                              {locale === "en" ? "Logged " : "Lưu "}
+                                              {formatShortTime(row.forecasted_at_utc)}
+                                            </div>
+                                          </td>
+                                          <td
+                                            className="py-3 pr-4 align-middle"
+                                            title={`ID: ${row.forecast_id}`}
+                                          >
+                                            <div className="text-xs font-medium text-slate-700 dark:text-zinc-200">
+                                              {row.model_version}
+                                            </div>
+                                            <div className="mt-0.5 max-w-[140px] truncate font-mono text-[10px] text-slate-400 dark:text-zinc-500">
+                                              {row.forecast_id}
+                                            </div>
+                                          </td>
+                                          <td className="py-3 pr-4 text-right align-middle">
+                                            <div className="font-mono text-xs font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+                                              {formatVnd(row.scenario_no_bog, "")}
+                                            </div>
+                                            {row.scenario_with_bog !== null && (
+                                              <div className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500">
+                                                BOG: {formatVnd(row.scenario_with_bog, "")}
+                                              </div>
+                                            )}
+                                            {row.pi80_low !== null &&
+                                              row.pi80_low !== undefined &&
+                                              row.pi80_high !== null &&
+                                              row.pi80_high !== undefined && (
+                                                <div
+                                                  className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500"
+                                                  title={
+                                                    locale === "en"
+                                                      ? "Conformal 80% interval from past residuals"
+                                                      : "Khoảng tin cậy 80% tính từ sai số các kỳ trước"
+                                                  }
+                                                >
+                                                  {`PI80: ${Math.round(row.pi80_low).toLocaleString("vi-VN")}–${Math.round(row.pi80_high).toLocaleString("vi-VN")}`}
+                                                </div>
+                                              )}
+                                          </td>
+                                          <td className="py-3 pr-4 text-right align-middle font-mono text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                                            {row.actual_price !== null
+                                              ? formatVnd(row.actual_price, "")
+                                              : "—"}
+                                          </td>
+                                          <td className="py-3 pr-4 text-right align-middle">
+                                            <div
+                                              className={`font-mono text-xs font-semibold tabular-nums ${
+                                                absErr === null
+                                                  ? "text-slate-400"
+                                                  : absErr <= 300
+                                                    ? "text-emerald-600 dark:text-emerald-400"
+                                                    : absErr <= 800
+                                                      ? "text-amber-600 dark:text-amber-400"
+                                                      : "text-rose-600 dark:text-rose-400"
+                                              }`}
+                                            >
+                                              {signedDiff !== null
+                                                ? `${signedDiff > 0 ? "+" : ""}${Math.round(signedDiff).toLocaleString("vi-VN")}`
+                                                : "—"}
+                                            </div>
+                                            {pctErr !== null && (
+                                              <div className="mt-0.5 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500">
+                                                {`${pctErr > 0 ? "+" : ""}${pctErr.toFixed(2)}%`}
+                                              </div>
+                                            )}
+                                          </td>
+                                          <td className="py-3 pr-4 align-middle">
+                                            <span
+                                              className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                                                isReconciled || isBacktestV3
+                                                  ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                                  : isBacktest2026
+                                                    ? "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                                                    : isBacktestOof
+                                                      ? "border-violet-400/40 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                                                      : "border-amber-400/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                              }`}
+                                            >
+                                              {isBacktestUnified
+                                                ? "Unified 2026"
+                                                : isBacktestV3
+                                                  ? "V3.1 2026"
+                                                  : isBacktestOof
+                                                    ? "OOF 24–25"
+                                                    : isBacktest2026
+                                                      ? "V2 2026"
+                                                      : isReconciled
+                                                        ? locale === "en"
+                                                          ? "Reconciled"
+                                                          : "Đã đối soát"
+                                                        : locale === "en"
+                                                          ? "Pending"
+                                                          : "Chờ đối soát"}
+                                            </span>
+                                          </td>
+                                          <td className="py-3 text-right align-middle">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setSelectedLoggedRow(row);
+                                                setSection("forecast");
+                                              }}
+                                              className="rounded-full border border-slate-300/80 bg-white/75 px-3 py-1 text-[11px] font-medium text-slate-800 transition-all duration-150 hover:border-sky-500 hover:bg-sky-50 hover:text-sky-700 active:scale-[0.97] dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:border-sky-400 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                                            >
+                                              {locale === "en" ? "View" : "Xem"}
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              {/* Pagination Footer */}
+                              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-white/[0.08]">
+                                <span className="text-xs text-slate-500 dark:text-zinc-400">
+                                  {locale === "en" ? "Showing " : "Hiển thị "}
+                                  <span className="font-mono font-medium tabular-nums text-slate-700 dark:text-zinc-200">
+                                    {startIdx + 1}–{endIdx}
+                                  </span>
+                                  {locale === "en" ? " of " : " / "}
+                                  <span className="font-mono font-medium tabular-nums text-slate-700 dark:text-zinc-200">
+                                    {visibleRows.length}
+                                  </span>
+                                  {locale === "en" ? " records" : " bản ghi"}
+                                </span>
+                                <div className="flex items-center gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedLoggedRow(row);
-                                      setSection("forecast");
-                                    }}
-                                    className="rounded-full border border-slate-300/80 bg-white/70 px-2.5 py-0.5 text-[10px] font-medium text-slate-800 transition hover:border-sky-500 hover:text-sky-700 dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:border-sky-400"
+                                    disabled={currentPage <= 1}
+                                    onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                                    className="rounded-full border border-slate-300/80 bg-white/75 px-3.5 py-1 text-xs font-medium text-slate-700 transition-all duration-150 hover:border-sky-400 hover:text-sky-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-sky-400/60"
                                   >
-                                    {locale === "en" ? "LOAD" : "XEM"}
+                                    {locale === "en" ? "« Prev" : "« Trước"}
                                   </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                                  <span className="min-w-[84px] text-center font-mono text-xs font-medium tabular-nums text-slate-700 dark:text-zinc-200">
+                                    {locale === "en"
+                                      ? `Page ${currentPage}/${totalPages}`
+                                      : `Trang ${currentPage}/${totalPages}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={currentPage >= totalPages}
+                                    onClick={() =>
+                                      setHistoryPage((p) => Math.min(totalPages, p + 1))
+                                    }
+                                    className="rounded-full border border-slate-300/80 bg-white/75 px-3.5 py-1 text-xs font-medium text-slate-700 transition-all duration-150 hover:border-sky-400 hover:text-sky-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-sky-400/60"
+                                  >
+                                    {locale === "en" ? "Next »" : "Sau »"}
+                                  </button>
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </section>
               )}
 

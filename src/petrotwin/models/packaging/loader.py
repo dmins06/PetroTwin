@@ -8,7 +8,6 @@ from pathlib import Path
 
 import joblib
 
-from petrotwin.models.xgboost import XGBoostModel
 from petrotwin.models.sarimax import SARIMAXModel
 
 from petrotwin.models.bog import (
@@ -33,19 +32,19 @@ from petrotwin.models.packaging.manifest import (
 
 
 FAMILY_TYPES = {
-    "xgboost": XGBoostModel,
     "sarimax": SARIMAXModel,
 }
 
 FAMILY_ARTIFACTS = {
-    "xgboost": "xgboost.joblib",
     "sarimax": "sarimax.joblib",
 }
 
 FAMILY_VERSIONS = {
-    "xgboost": "xgboost-t31-tuned-v1",
     "sarimax": "sarimax-t31-tuned-v1",
 }
+
+RETIRED_MODEL_FAMILIES = frozenset({"xgboost"})
+RETIRED_ARTIFACTS = frozenset({"xgboost.joblib"})
 
 FIXED_MODEL_TYPES = {
     "bog_probability": BOGProbabilityModel,
@@ -59,14 +58,13 @@ FIXED_ARTIFACTS = {
 
 REQUIRED_ROLES = (
     "primary",
-    "backup",
     "bog_probability",
     "bog_scenario",
 )
 
 
 def _expected_role_spec(role: str, metadata: dict) -> tuple[type, str, str | None]:
-    if role in ("primary", "backup"):
+    if role == "primary":
         family = metadata.get("model_family")
         if family not in FAMILY_TYPES:
             raise ValueError(f"Unsupported model family for {role}: {family}")
@@ -110,7 +108,7 @@ class LoadedModelPackage:
     @property
     def backup(self):
 
-        return self.models["backup"]
+        return self.models.get("backup")
 
     @property
     def bog_probability(self):
@@ -123,6 +121,12 @@ class LoadedModelPackage:
         return self.models["bog_scenario"]
 
     def get_model(self, role: str):
+
+        if role == "backup" and "backup" not in self.models:
+            raise ValueError(
+                "Model role 'backup' (XGBoost) has been retired in PetroTwin V2; "
+                "use role='primary' (SARIMAX)."
+            )
 
         if role not in self.models:
 
@@ -186,15 +190,17 @@ def validate_manifest(manifest: dict) -> CompatibilityProfile:
 
     artifacts = manifest["artifacts"]
 
-    expected_files = {
+    expected_active_files = {
         *FAMILY_ARTIFACTS.values(),
         *FIXED_ARTIFACTS.values(),
         "feature_schema.json",
         "requirements.json",
         "model_card.md",
     }
-
-    if set(artifacts) != expected_files:
+    artifact_keys = set(artifacts)
+    # Allow legacy T35 packages that still declare archived xgboost.joblib in manifest
+    # (verified by SHA-256 on disk, never deserialized into active runtime).
+    if artifact_keys != expected_active_files and (artifact_keys - RETIRED_ARTIFACTS) != expected_active_files:
 
         raise ValueError(
             "Missing or unexpected package artifacts."
@@ -266,20 +272,6 @@ def validate_loaded_model(
                 f"Missing model history: {role}"
             )
 
-    if metadata.get("model_family") == "xgboost":
-
-        if model.model_ is None:
-
-            raise ValueError(
-                "Missing XGBoost estimator."
-            )
-
-        if not model.input_feature_names_:
-
-            raise ValueError(
-                "Missing XGBoost feature names."
-            )
-
     if metadata.get("model_family") == "sarimax":
 
         if not model.models_:
@@ -329,6 +321,10 @@ def load_model_package(
     allow_unverified: bool = False,
     expected_package_id: str | None = None,
     expected_package_version: str | None = None,
+    checkpoint_dir: Path | None = None,
+    ledger_store: object | None = None,
+    raw_dir: Path | None = None,
+    tax_policy_csv: Path | None = None,
 ) -> LoadedModelPackage:
 
     """Load a trusted package after integrity checks.
@@ -364,6 +360,34 @@ def load_model_package(
         )
 
     manifest = read_json(manifest_path)
+
+    # Support PetroTwin V2 SARIMAX-only packages (schema_version == 'petrotwin-model-package-v2')
+    if manifest.get("schema_version") == "petrotwin-model-package-v2":
+        if expected_package_id is not None and manifest["package_id"] != expected_package_id:
+            raise ValueError(
+                f"Package identity mismatch: expected {expected_package_id!r}, found {manifest['package_id']!r}."
+            )
+        if expected_package_version is not None and manifest["package_version"] != expected_package_version:
+            raise ValueError(
+                f"Package version mismatch: expected {expected_package_version!r}, found {manifest['package_version']!r}."
+            )
+        from petrotwin.models.packaging.v2_loader import load_v2_model_package
+
+        models, feature_schema, dependencies = load_v2_model_package(
+            root,
+            manifest,
+            checkpoint_dir=checkpoint_dir,
+            ledger_store=ledger_store,
+            raw_dir=raw_dir,
+            tax_policy_csv=tax_policy_csv,
+        )
+        return LoadedModelPackage(
+            package_dir=root,
+            manifest=manifest,
+            feature_schema=feature_schema,
+            dependencies=dependencies,
+            models=models,
+        )
 
     validate_manifest(manifest)
 
@@ -453,17 +477,6 @@ def load_model_package(
         )
 
         models[role] = model
-
-    for role in ("primary", "backup"):
-        if manifest["models"][role].get("model_family") == "xgboost":
-            if list(
-                models[role].input_feature_names_
-            ) != feature_schema["models"][role][
-                "transformed_feature_names"
-            ]:
-                raise ValueError(
-                    "XGBoost feature schema mismatch."
-                )
 
     if list(
         models["bog_probability"].feature_columns

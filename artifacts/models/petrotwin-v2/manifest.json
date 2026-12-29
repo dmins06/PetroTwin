@@ -1,0 +1,303 @@
+{
+  "approved_for_production_promotion": false,
+  "artifacts": {
+    "bog/bog_probability.joblib": {
+      "sha256": "b6e0908b530e1fe4ae0d08e93a1d494509b89bf8a945870d8915300b31122b99",
+      "size_bytes": 4434
+    },
+    "bog/bog_scenario.joblib": {
+      "sha256": "47b05f20fa78254dd828defe7703503561dff3793b6e80bc301140f1d4b680d4",
+      "size_bytes": 1889
+    },
+    "e10_provisional/e10_transfer_bundle.joblib": {
+      "sha256": "a97848e64265d2d0de2ccfdcc31bb2dd315f92864d0616b3c5576e03198d9de2",
+      "size_bytes": 1048
+    },
+    "evaluation_report.json": {
+      "sha256": "fba05fb6e4a8f59ca7a199dc57d8b9efdd20e4b20860af7cf9bbe74ea9613472",
+      "size_bytes": 16114
+    },
+    "feature_schema.json": {
+      "sha256": "1bd1d7a1afe544d32d02b2e22062e920eda6e9df994434cdcc03af472bc889d6",
+      "size_bytes": 1794
+    },
+    "metadata.json": {
+      "sha256": "49177f2833916a80b5acaf5ba1243e5f41699bb3a2722000c33f4d90cb36d9b2",
+      "size_bytes": 1040
+    },
+    "sarimax/diesel_0001s_v.joblib": {
+      "sha256": "43ebeef5a06aea0b7f77168b7fd369e924d017a39774b77b776c1cc67bbb2136",
+      "size_bytes": 28991
+    },
+    "sarimax/diesel_005s_ii.joblib": {
+      "sha256": "b18cf3554c968f6db3887fe5d51a8a5cc22be8177065f8c2257da7271db96a50",
+      "size_bytes": 138767
+    },
+    "sarimax/gasoline_e5_ron92_ii.joblib": {
+      "sha256": "8449196888c6d94b73df5c7969c7fda77feaaf1c13abe363d54bef787488c2de",
+      "size_bytes": 112622
+    },
+    "sarimax/gasoline_ron95_iii.joblib": {
+      "sha256": "e290b069532c80396f8dfed59881f68bd9c1f1e54c6fda872b0991c5b06ad700",
+      "size_bytes": 112416
+    },
+    "sarimax/kerosene_ko.joblib": {
+      "sha256": "16489e6396a5aa2fa78cffd1de1e6430c756a6c2910d4a6d26153bff763613a3",
+      "size_bytes": 183062
+    },
+    "tax_policy_config.json": {
+      "sha256": "0b2a816889dc8fd49ba5e44b0bf5bf38bea29941e6fde47cf3976671f71fdc80",
+      "size_bytes": 963
+    }
+  },
+  "compatibility": {
+    "loader_contract": "petrotwin-loader-v1"
+  },
+  "dataset": {
+    "run_id": "d15f0bcb467f88f56f75",
+    "training_cutoff_exclusive": "2026-01-01",
+    "training_scope": "full_development"
+  },
+  "forecast": {
+    "horizon": 1,
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "models": {
+    "bog_probability": {
+      "artifact": "bog/bog_probability.joblib",
+      "model_name": "bog_logistic_regression",
+      "model_version": "bog-logistic-regression-v1",
+      "preserved_sha256": "b6e0908b530e1fe4ae0d08e93a1d494509b89bf8a945870d8915300b31122b99"
+    },
+    "bog_scenario": {
+      "artifact": "bog/bog_scenario.joblib",
+      "model_name": "bog_scenario_median",
+      "model_version": "bog-scenario-median-v1",
+      "preserved_sha256": "47b05f20fa78254dd828defe7703503561dff3793b6e80bc301140f1d4b680d4"
+    },
+    "primary": {
+      "model_family": "sarimax",
+      "model_name": "sarimax_v2_per_product",
+      "model_version": "sarimax-v2",
+      "products": {
+        "diesel_0001s_v": {
+          "ablation_id": "S8",
+          "aic": 973.46,
+          "artifact": "sarimax/diesel_0001s_v.joblib",
+          "bic": 986.6,
+          "converged": true,
+          "dataset_version": "d15f0bcb467f88f56f75",
+          "exog_cols": [
+            "brent_price",
+            "usd_vnd",
+            "brent_wti_spread",
+            "brent_pct_change_safe",
+            "brent_volatility_7d"
+          ],
+          "forecast_horizon": 1,
+          "fuel_type": "diesel_0001s_v",
+          "model_version": "sarimax-v2",
+          "order": [
+            0,
+            1,
+            0
+          ],
+          "refit_strategy": "W4_fixed_state_update",
+          "roundtrip_verified": true,
+          "seasonal_order": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "tax_engine_version": "petrotwin-tax-engine-v2.0.0",
+          "training_cutoff": "2026-01-01",
+          "training_n": 68,
+          "training_window_size": null,
+          "training_window_type": "fixed_state_update",
+          "verification_status": "verified_roundtrip"
+        },
+        "diesel_005s_ii": {
+          "ablation_id": "S8",
+          "aic": 3947.73,
+          "artifact": "sarimax/diesel_005s_ii.joblib",
+          "bic": 3972.58,
+          "converged": true,
+          "dataset_version": "d15f0bcb467f88f56f75",
+          "exog_cols": [
+            "brent_price",
+            "usd_vnd",
+            "brent_wti_spread",
+            "brent_pct_change_safe",
+            "brent_volatility_7d"
+          ],
+          "forecast_horizon": 1,
+          "fuel_type": "diesel_005s_ii",
+          "model_version": "sarimax-v2",
+          "order": [
+            1,
+            1,
+            0
+          ],
+          "refit_strategy": "W4_fixed_state_update",
+          "roundtrip_verified": true,
+          "seasonal_order": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "tax_engine_version": "petrotwin-tax-engine-v2.0.0",
+          "training_cutoff": "2026-01-01",
+          "training_n": 259,
+          "training_window_size": null,
+          "training_window_type": "fixed_state_update",
+          "verification_status": "verified_roundtrip"
+        },
+        "gasoline_e5_ron92_ii": {
+          "ablation_id": "S8",
+          "aic": 3967.19,
+          "artifact": "sarimax/gasoline_e5_ron92_ii.joblib",
+          "bic": 3988.48,
+          "converged": true,
+          "dataset_version": "d15f0bcb467f88f56f75",
+          "exog_cols": [
+            "brent_price",
+            "usd_vnd",
+            "brent_wti_spread",
+            "brent_pct_change_safe",
+            "brent_volatility_7d"
+          ],
+          "forecast_horizon": 1,
+          "fuel_type": "gasoline_e5_ron92_ii",
+          "model_version": "sarimax-v2",
+          "order": [
+            0,
+            1,
+            0
+          ],
+          "refit_strategy": "W4_fixed_state_update",
+          "roundtrip_verified": true,
+          "seasonal_order": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "tax_engine_version": "petrotwin-tax-engine-v2.0.0",
+          "training_cutoff": "2026-01-01",
+          "training_n": 259,
+          "training_window_size": null,
+          "training_window_type": "fixed_state_update",
+          "verification_status": "verified_roundtrip"
+        },
+        "gasoline_ron95_iii": {
+          "ablation_id": "S8",
+          "aic": 4016.99,
+          "artifact": "sarimax/gasoline_ron95_iii.joblib",
+          "bic": 4038.28,
+          "converged": true,
+          "dataset_version": "d15f0bcb467f88f56f75",
+          "exog_cols": [
+            "brent_price",
+            "usd_vnd",
+            "brent_wti_spread",
+            "brent_pct_change_safe",
+            "brent_volatility_7d"
+          ],
+          "forecast_horizon": 1,
+          "fuel_type": "gasoline_ron95_iii",
+          "model_version": "sarimax-v2",
+          "order": [
+            0,
+            1,
+            0
+          ],
+          "refit_strategy": "W4_fixed_state_update",
+          "roundtrip_verified": true,
+          "seasonal_order": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "tax_engine_version": "petrotwin-tax-engine-v2.0.0",
+          "training_cutoff": "2026-01-01",
+          "training_n": 259,
+          "training_window_size": null,
+          "training_window_type": "fixed_state_update",
+          "verification_status": "verified_roundtrip"
+        },
+        "kerosene_ko": {
+          "ablation_id": "S8",
+          "aic": 3916.3,
+          "artifact": "sarimax/kerosene_ko.joblib",
+          "bic": 3941.12,
+          "converged": true,
+          "dataset_version": "d15f0bcb467f88f56f75",
+          "exog_cols": [
+            "brent_price",
+            "usd_vnd",
+            "brent_wti_spread",
+            "brent_pct_change_safe",
+            "brent_volatility_7d"
+          ],
+          "forecast_horizon": 1,
+          "fuel_type": "kerosene_ko",
+          "model_version": "sarimax-v2",
+          "order": [
+            0,
+            1,
+            1
+          ],
+          "refit_strategy": "W5b_periodic_refit_8",
+          "roundtrip_verified": true,
+          "seasonal_order": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "tax_engine_version": "petrotwin-tax-engine-v2.0.0",
+          "training_cutoff": "2026-01-01",
+          "training_n": 259,
+          "training_window_size": null,
+          "training_window_type": "periodic_refit",
+          "verification_status": "verified_roundtrip"
+        }
+      }
+    }
+  },
+  "package_id": "petrotwin-v2-sarimax-candidate",
+  "package_status": "retrain_candidate",
+  "package_version": "2.0.0",
+  "production_ready": false,
+  "schema_version": "petrotwin-model-package-v2",
+  "serialization": "joblib",
+  "tax_engine": {
+    "config_file": "tax_policy_config.json",
+    "method": "method_b_incremental_policy_adjustment",
+    "version": "petrotwin-tax-engine-v2.0.0"
+  },
+  "training": {
+    "eligible_fitted_products": [
+      "gasoline_ron95_iii",
+      "gasoline_e5_ron92_ii",
+      "diesel_005s_ii",
+      "kerosene_ko",
+      "diesel_0001s_v"
+    ],
+    "excluded_short_history_products": {
+      "diesel_0005s_iv": "10 total rows (discontinued).",
+      "fuel_oil_35s": "1 positive row (discontinued).",
+      "gasoline_e10_ron95_iii": "0 train rows before 2025-07-01, 23 val rows (< min_train_samples=30); RON95 history NOT renamed.",
+      "gasoline_ron95_iv": "10 total rows (discontinued)."
+    },
+    "training_n": 1148
+  },
+  "verification": {
+    "roundtrip_verified": true,
+    "status": "PASS"
+  },
+  "xgboost_present": false
+}

@@ -1,28 +1,60 @@
 {
-  "schema_version": "petrotwin-model-registry-v1",
   "active": {
-    "package_id": "petrotwin-m4-v1",
-    "package_version": "1.0.0",
-    "package_dir": "artifacts/models/petrotwin-m4-v1",
-    "dataset_run_id": "28b22922e761cb08a8d8",
-    "manifest_sha256": "a616168dc4461888742523b0a5432e14cee28e2c0de4a7b628d2c7b1ecfc1f7b",
-    "promoted_at_utc": "2026-12-03T08:53:25.617349+00:00",
-    "notes": "Auto-registered default verified T35 package."
+    "dataset_run_id": "d15f0bcb467f88f56f75",
+    "manifest_sha256": "e48d595e51ea5942b3faee3db12b6a1a7799d95deeb65433345dd3d9755ed65d",
+    "notes": "Promoted PetroTwin V2 SARIMAX-only (S8: Brent + WTI spread + USD/VND + Tax Policy Engine + preserved BOG). Previous V1 preserved for instant rollback.",
+    "package_dir": "artifacts/models/petrotwin-v2",
+    "package_id": "petrotwin-v2-sarimax-candidate",
+    "package_version": "2.0.0",
+    "promoted_at_utc": "2026-12-27T18:38:54.579765+00:00"
   },
-  "previous": null,
+  "candidates": {
+    "petrotwin-unified-v3.2": {
+      "crack_spread_active": true,
+      "manifest_sha256": "390ecb7135e97335795f11b86e3a2730b9678a3c0934a3064789d12838ff87f4",
+      "notes": "Packaged PetroTwin Unified Adaptive V3.2 (Shock-Aware V2+V3.1 + E10 Spread-Pooling + Conformal PI80/PI90). Kept in candidates so active V2 joblib contract stays intact until explicit promotion.",
+      "package_dir": "artifacts/models/petrotwin-unified-v3.2",
+      "package_id": "petrotwin-unified-v3.2",
+      "package_version": "3.2.0",
+      "registered_at_utc": "2026-12-29T08:48:57Z"
+    }
+  },
   "history": [
     {
       "action": "promote",
-      "timestamp_utc": "2026-12-03T08:53:25.617349+00:00",
       "entry": {
-        "package_id": "petrotwin-m4-v1",
-        "package_version": "1.0.0",
-        "package_dir": "artifacts/models/petrotwin-m4-v1",
         "dataset_run_id": "28b22922e761cb08a8d8",
         "manifest_sha256": "a616168dc4461888742523b0a5432e14cee28e2c0de4a7b628d2c7b1ecfc1f7b",
-        "promoted_at_utc": "2026-12-03T08:53:25.617349+00:00",
-        "notes": "Auto-registered default verified T35 package."
-      }
+        "notes": "Auto-registered default verified T35 package.",
+        "package_dir": "artifacts/models/petrotwin-m4-v1",
+        "package_id": "petrotwin-m4-v1",
+        "package_version": "1.0.0",
+        "promoted_at_utc": "2026-12-03T08:53:25.617349+00:00"
+      },
+      "timestamp_utc": "2026-12-03T08:53:25.617349+00:00"
+    },
+    {
+      "action": "promote",
+      "entry": {
+        "dataset_run_id": "d15f0bcb467f88f56f75",
+        "manifest_sha256": "e48d595e51ea5942b3faee3db12b6a1a7799d95deeb65433345dd3d9755ed65d",
+        "notes": "Promoted PetroTwin V2 SARIMAX-only (S8: Brent + WTI spread + USD/VND + Tax Policy Engine + preserved BOG). Previous V1 preserved for instant rollback.",
+        "package_dir": "artifacts/models/petrotwin-v2",
+        "package_id": "petrotwin-v2-sarimax-candidate",
+        "package_version": "2.0.0",
+        "promoted_at_utc": "2026-12-27T18:38:54.579765+00:00"
+      },
+      "timestamp_utc": "2026-12-27T18:38:54.579765+00:00"
     }
-  ]
+  ],
+  "previous": {
+    "dataset_run_id": "28b22922e761cb08a8d8",
+    "manifest_sha256": "a616168dc4461888742523b0a5432e14cee28e2c0de4a7b628d2c7b1ecfc1f7b",
+    "notes": "Auto-registered default verified T35 package.",
+    "package_dir": "artifacts/models/petrotwin-m4-v1",
+    "package_id": "petrotwin-m4-v1",
+    "package_version": "1.0.0",
+    "promoted_at_utc": "2026-12-03T08:53:25.617349+00:00"
+  },
+  "schema_version": "petrotwin-model-registry-v1"
 }

@@ -1,0 +1,34 @@
+{
+  "approved_for_production_promotion": false,
+  "artifacts": {
+    "evaluation_report.json": {
+      "sha256": "34ef58219509b8d00a4dac31591032d1cab4a038fc3b6c51685ac0ca6c6d951c",
+      "size_bytes": 10860
+    },
+    "feature_schema.json": {
+      "sha256": "e8bc3796fe2f883e31973edd5228e4ca5872627a3ea00b454e529ab68d8c50cc",
+      "size_bytes": 705
+    },
+    "metadata.json": {
+      "sha256": "ecf276fbc09f174166bc3571c87e8530310961bb4037f5d42bb8df25c42d6407",
+      "size_bytes": 657
+    },
+    "model_weights.json": {
+      "sha256": "ffb43ff499fa8ef7202b7bc239882a7335a476a8d113ab8c03a1ba7b06b2b413",
+      "size_bytes": 9537
+    }
+  },
+  "compatibility": {
+    "base_v2_package_id": "petrotwin-v2-sarimax-candidate",
+    "loader_contract": "petrotwin-unified-json-v1",
+    "requires_external_packages": false
+  },
+  "crack_spread_active": true,
+  "created_at_utc": "2026-12-29T08:48:57Z",
+  "forecast": {
+    "horizon": 1,
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "package_id": "petrotwin-unified-v3.2",
+  "package_version": "3.2.0"
+}

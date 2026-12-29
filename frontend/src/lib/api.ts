@@ -1,14 +1,22 @@
 import type {
+  BacktestForecastsResponse,
+  CrudeOilMarketResponse,
   ForecastHistoryResponse,
   ForecastRequest,
   ForecastResponse,
   HealthResponse,
   LatestForecastsResponse,
+  ModelStateDiagnosticsResponse,
   MonitoringMetricsResponse,
   ProductsOverviewResponse,
   ReadyResponse,
   ReconciliationHistoryResponse,
   StatusResponse,
+  TaxHistoryResponse,
+  TaxPolicyResponse,
+  TaxScenarioRequest,
+  TaxScenarioResponse,
+  V3BenchmarkResponse,
 } from "./types";
 
 export class PetroTwinApiError extends Error {
@@ -199,4 +207,35 @@ export const petroTwinApi = {
     requestJson<ReconciliationHistoryResponse>(
       `/api/v1/monitoring/reconciliation/history?limit=${limit}`
     ),
+  getTaxPolicy: (productId: string, targetDate: string, asOfDate?: string) => {
+    const params = new URLSearchParams({ target_date: targetDate });
+    if (asOfDate) params.set("as_of_date", asOfDate);
+    return requestJson<TaxPolicyResponse>(
+      `/api/v1/tax-policy/${encodeURIComponent(productId)}?${params}`
+    );
+  },
+  getTaxHistory: (productId: string, taxType?: string) => {
+    const query = taxType ? `?tax_type=${encodeURIComponent(taxType)}` : "";
+    return requestJson<TaxHistoryResponse>(
+      `/api/v1/tax-history/${encodeURIComponent(productId)}${query}`
+    );
+  },
+  getCrudeOilMarket: (limit = 365) =>
+    requestJson<CrudeOilMarketResponse>(`/api/v1/market/crude-oil?limit=${limit}`),
+  simulateTaxScenario: (payload: TaxScenarioRequest) =>
+    requestJson<TaxScenarioResponse>("/api/v1/tax-scenario", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getModelState: () =>
+    requestJson<ModelStateDiagnosticsResponse>("/api/v1/monitoring/model-state"),
+  getBacktestForecasts: (productId?: string, source: "unified" | "v3" | "v2" = "unified") => {
+    const params = new URLSearchParams({ source });
+    if (productId) params.set("product_id", productId);
+    return requestJson<BacktestForecastsResponse>(`/api/v1/forecasts/backtest?${params}`);
+  },
+  getV3Benchmark: (productId?: string) => {
+    const query = productId ? `?product_id=${encodeURIComponent(productId)}` : "";
+    return requestJson<V3BenchmarkResponse>(`/api/v1/forecasts/v3-benchmark${query}`);
+  },
 };

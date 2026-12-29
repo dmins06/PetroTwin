@@ -1,0 +1,27 @@
+{
+  "architecture": "SARIMAX-only fuel price forecasting + preserved BOG Logistic Regression & Median Scenario + rule-based Tax Policy Engine",
+  "created_at_utc": "2026-12-27T17:37:03.828577+00:00",
+  "dataset_id": "d15f0bcb467f88f56f75",
+  "dependencies": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "joblib": "1.5.3",
+      "numpy": "2.5.1",
+      "pandas": "3.0.3",
+      "scikit-learn": "1.9.0",
+      "statsmodels": "0.15.0"
+    },
+    "python_version": "3.13.15"
+  },
+  "development_rows": 1148,
+  "package_id": "petrotwin-v2-sarimax-candidate",
+  "package_status": "retrain_candidate",
+  "package_version": "2.0.0",
+  "source_checksums": {
+    "tax_policy_history.csv": "ca6109f3a6ad2515dc3057350d286e22ac3e360e7ad3783e011af4e6f608da05",
+    "unified_training_dataset.csv": "b676b801ec5abfb2d2cb6f11e275a466865d56015bf9eec5af44966e6a9a2ec7",
+    "unified_validation_dataset.csv": "e4a16ef409601bdd305d5a2bdddbf652b9c22c73c16f51264045495bac613132"
+  },
+  "training_cutoff_exclusive": "2026-01-01",
+  "xgboost_removed": true
+}

@@ -1,0 +1,2044 @@
+{
+  "dataset_id": "d15f0bcb467f88f56f75",
+  "eligible_products": [
+    "gasoline_ron95_iii",
+    "gasoline_e5_ron92_ii",
+    "diesel_005s_ii",
+    "kerosene_ko",
+    "diesel_0001s_v"
+  ],
+  "excluded_short_history_products": {
+    "gasoline_e10_ron95_iii": "0 train rows before 2025-07-01, 23 val rows (< min_train_samples=30); RON95 history NOT renamed.",
+    "diesel_0005s_iv": "10 total rows (discontinued).",
+    "gasoline_ron95_iv": "10 total rows (discontinued).",
+    "fuel_oil_35s": "1 positive row (discontinued)."
+  },
+  "train_only_diagnostics": {
+    "gasoline_ron95_iii": {
+      "train_n": 231,
+      "train_range": [
+        "2018-08-22T00:00:00+07:00",
+        "2025-06-26T15:00:00+07:00"
+      ],
+      "gap_days_min_med_max": [
+        2,
+        10.0,
+        21
+      ],
+      "adf_d0": {
+        "stat": -2.6171,
+        "pvalue": 0.089506
+      },
+      "adf_d1": {
+        "stat": -9.1025,
+        "pvalue": 0.0
+      },
+      "kpss_d0": {
+        "stat": 0.4037,
+        "pvalue": 0.0756
+      },
+      "kpss_d1": {
+        "stat": 0.0492,
+        "pvalue": 0.1
+      },
+      "brent_wti_corr_train": 0.991014
+    },
+    "gasoline_e5_ron92_ii": {
+      "train_n": 231,
+      "train_range": [
+        "2018-08-22T00:00:00+07:00",
+        "2025-06-26T15:00:00+07:00"
+      ],
+      "gap_days_min_med_max": [
+        2,
+        10.0,
+        21
+      ],
+      "adf_d0": {
+        "stat": -2.5249,
+        "pvalue": 0.109521
+      },
+      "adf_d1": {
+        "stat": -10.0919,
+        "pvalue": 0.0
+      },
+      "kpss_d0": {
+        "stat": 0.4534,
+        "pvalue": 0.0541
+      },
+      "kpss_d1": {
+        "stat": 0.0508,
+        "pvalue": 0.1
+      },
+      "brent_wti_corr_train": 0.991014
+    },
+    "diesel_005s_ii": {
+      "train_n": 231,
+      "train_range": [
+        "2018-08-22T00:00:00+07:00",
+        "2025-06-26T15:00:00+07:00"
+      ],
+      "gap_days_min_med_max": [
+        2,
+        10.0,
+        21
+      ],
+      "adf_d0": {
+        "stat": -1.9456,
+        "pvalue": 0.31092
+      },
+      "adf_d1": {
+        "stat": -11.743,
+        "pvalue": 0.0
+      },
+      "kpss_d0": {
+        "stat": 0.6109,
+        "pvalue": 0.0216
+      },
+      "kpss_d1": {
+        "stat": 0.0679,
+        "pvalue": 0.1
+      },
+      "brent_wti_corr_train": 0.991014
+    },
+    "kerosene_ko": {
+      "train_n": 231,
+      "train_range": [
+        "2018-08-22T00:00:00+07:00",
+        "2025-06-26T15:00:00+07:00"
+      ],
+      "gap_days_min_med_max": [
+        2,
+        10.0,
+        21
+      ],
+      "adf_d0": {
+        "stat": -1.8096,
+        "pvalue": 0.375712
+      },
+      "adf_d1": {
+        "stat": -12.2362,
+        "pvalue": 0.0
+      },
+      "kpss_d0": {
+        "stat": 0.8415,
+        "pvalue": 0.01
+      },
+      "kpss_d1": {
+        "stat": 0.0807,
+        "pvalue": 0.1
+      },
+      "brent_wti_corr_train": 0.991014
+    },
+    "diesel_0001s_v": {
+      "train_n": 40,
+      "train_range": [
+        "2024-09-26T15:00:00+07:00",
+        "2025-06-26T15:00:00+07:00"
+      ],
+      "gap_days_min_med_max": [
+        3,
+        7.0,
+        11
+      ],
+      "adf_d0": {
+        "stat": -2.0817,
+        "pvalue": 0.251934
+      },
+      "adf_d1": {
+        "stat": -5.3655,
+        "pvalue": 4e-06
+      },
+      "kpss_d0": {
+        "stat": 0.1874,
+        "pvalue": 0.1
+      },
+      "kpss_d1": {
+        "stat": 0.1334,
+        "pvalue": 0.1
+      },
+      "brent_wti_corr_train": 0.977747
+    }
+  },
+  "ablation_pooled_val": {
+    "S0": {
+      "exog_cols": [],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 350.97,
+        "rmse": 454.61,
+        "mape": 1.8266,
+        "smape": 1.8226,
+        "directional_accuracy": 47.86,
+        "pi95_coverage": null
+      }
+    },
+    "S1": {
+      "exog_cols": [
+        "brent_price"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 325.79,
+        "rmse": 413.07,
+        "mape": 1.7011,
+        "smape": 1.6965,
+        "directional_accuracy": 70.0,
+        "pi95_coverage": null
+      }
+    },
+    "S2": {
+      "exog_cols": [
+        "wti_price"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 343.77,
+        "rmse": 427.4,
+        "mape": 1.7939,
+        "smape": 1.789,
+        "directional_accuracy": 63.57,
+        "pi95_coverage": null
+      }
+    },
+    "S3": {
+      "exog_cols": [
+        "usd_vnd"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 352.01,
+        "rmse": 454.78,
+        "mape": 1.832,
+        "smape": 1.828,
+        "directional_accuracy": 45.0,
+        "pi95_coverage": null
+      }
+    },
+    "S4": {
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 327.07,
+        "rmse": 415.44,
+        "mape": 1.708,
+        "smape": 1.7032,
+        "directional_accuracy": 69.29,
+        "pi95_coverage": null
+      }
+    },
+    "S5": {
+      "exog_cols": [
+        "wti_price",
+        "usd_vnd"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 343.81,
+        "rmse": 428.11,
+        "mape": 1.7942,
+        "smape": 1.7892,
+        "directional_accuracy": 61.43,
+        "pi95_coverage": null
+      }
+    },
+    "S6": {
+      "exog_cols": [
+        "brent_price",
+        "wti_price"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 333.72,
+        "rmse": 416.9,
+        "mape": 1.7419,
+        "smape": 1.7371,
+        "directional_accuracy": 67.14,
+        "pi95_coverage": null
+      }
+    },
+    "S7": {
+      "exog_cols": [
+        "brent_price",
+        "wti_price",
+        "usd_vnd"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 332.44,
+        "rmse": 417.51,
+        "mape": 1.7354,
+        "smape": 1.7303,
+        "directional_accuracy": 67.14,
+        "pi95_coverage": null
+      }
+    },
+    "S8": {
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ],
+      "pooled_val_metrics": {
+        "n": 140,
+        "mae": 285.99,
+        "rmse": 388.63,
+        "mape": 1.4904,
+        "smape": 1.4848,
+        "directional_accuracy": 68.57,
+        "pi95_coverage": null
+      }
+    }
+  },
+  "ablation_per_product_val": {
+    "S0": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 355.26,
+          "rmse": 427.25,
+          "mape": 1.7698,
+          "smape": 1.7648,
+          "directional_accuracy": 32.14,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3685.78,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 337.98,
+          "rmse": 403.34,
+          "mape": 1.7295,
+          "smape": 1.7263,
+          "directional_accuracy": 32.14,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3650.93,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 362.1,
+          "rmse": 496.76,
+          "mape": 1.9374,
+          "smape": 1.9357,
+          "directional_accuracy": 57.14,
+          "pi95_coverage": 96.43
+        },
+        "aic": 3670.33,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 326.46,
+          "rmse": 450.39,
+          "mape": 1.7437,
+          "smape": 1.7391,
+          "directional_accuracy": 75.0,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3657.92,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 373.06,
+          "rmse": 488.34,
+          "mape": 1.9526,
+          "smape": 1.947,
+          "directional_accuracy": 42.86,
+          "pi95_coverage": 96.43
+        },
+        "aic": 587.64,
+        "converged": true
+      }
+    },
+    "S1": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 308.88,
+          "rmse": 410.57,
+          "mape": 1.5433,
+          "smape": 1.5373,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3605.88,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 288.32,
+          "rmse": 375.79,
+          "mape": 1.4778,
+          "smape": 1.4734,
+          "directional_accuracy": 64.29,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3561.3,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 354.42,
+          "rmse": 434.82,
+          "mape": 1.8998,
+          "smape": 1.8952,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3563.55,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 337.72,
+          "rmse": 406.04,
+          "mape": 1.8085,
+          "smape": 1.805,
+          "directional_accuracy": 75.0,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3552.04,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 339.59,
+          "rmse": 435.2,
+          "mape": 1.776,
+          "smape": 1.7717,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 89.29
+        },
+        "aic": 571.46,
+        "converged": true
+      }
+    },
+    "S2": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 332.97,
+          "rmse": 422.24,
+          "mape": 1.6606,
+          "smape": 1.6529,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3597.21,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 302.35,
+          "rmse": 388.39,
+          "mape": 1.5473,
+          "smape": 1.541,
+          "directional_accuracy": 53.57,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3554.61,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 372.59,
+          "rmse": 452.0,
+          "mape": 1.9989,
+          "smape": 1.9952,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3575.69,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 348.69,
+          "rmse": 421.04,
+          "mape": 1.869,
+          "smape": 1.8649,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3559.26,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 362.23,
+          "rmse": 450.13,
+          "mape": 1.8939,
+          "smape": 1.8909,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 92.86
+        },
+        "aic": 571.61,
+        "converged": true
+      }
+    },
+    "S3": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 356.33,
+          "rmse": 426.94,
+          "mape": 1.7753,
+          "smape": 1.7705,
+          "directional_accuracy": 32.14,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3687.63,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 339.07,
+          "rmse": 403.05,
+          "mape": 1.7352,
+          "smape": 1.7321,
+          "directional_accuracy": 32.14,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3652.86,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 361.37,
+          "rmse": 496.46,
+          "mape": 1.9335,
+          "smape": 1.932,
+          "directional_accuracy": 57.14,
+          "pi95_coverage": 96.43
+        },
+        "aic": 3672.34,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 326.57,
+          "rmse": 450.29,
+          "mape": 1.7443,
+          "smape": 1.7397,
+          "directional_accuracy": 75.0,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3659.97,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 376.69,
+          "rmse": 490.05,
+          "mape": 1.9716,
+          "smape": 1.9658,
+          "directional_accuracy": 28.57,
+          "pi95_coverage": 92.86
+        },
+        "aic": 589.54,
+        "converged": true
+      }
+    },
+    "S4": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 309.12,
+          "rmse": 410.98,
+          "mape": 1.5445,
+          "smape": 1.5385,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3607.77,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 288.61,
+          "rmse": 376.46,
+          "mape": 1.4791,
+          "smape": 1.4747,
+          "directional_accuracy": 64.29,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3562.97,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 354.77,
+          "rmse": 436.05,
+          "mape": 1.9018,
+          "smape": 1.897,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3564.7,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 339.95,
+          "rmse": 407.33,
+          "mape": 1.8206,
+          "smape": 1.817,
+          "directional_accuracy": 75.0,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3552.96,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 342.92,
+          "rmse": 443.02,
+          "mape": 1.7938,
+          "smape": 1.7888,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 89.29
+        },
+        "aic": 572.31,
+        "converged": true
+      }
+    },
+    "S5": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 333.11,
+          "rmse": 421.84,
+          "mape": 1.6613,
+          "smape": 1.6536,
+          "directional_accuracy": 57.14,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3599.42,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 302.39,
+          "rmse": 388.13,
+          "mape": 1.5475,
+          "smape": 1.5411,
+          "directional_accuracy": 53.57,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3556.84,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 372.57,
+          "rmse": 451.95,
+          "mape": 1.9988,
+          "smape": 1.9951,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3577.75,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 348.71,
+          "rmse": 421.12,
+          "mape": 1.8691,
+          "smape": 1.865,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3561.15,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 362.26,
+          "rmse": 454.08,
+          "mape": 1.8946,
+          "smape": 1.891,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 92.86
+        },
+        "aic": 573.03,
+        "converged": true
+      }
+    },
+    "S6": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 320.11,
+          "rmse": 413.71,
+          "mape": 1.5976,
+          "smape": 1.5906,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3596.68,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 291.22,
+          "rmse": 380.43,
+          "mape": 1.4916,
+          "smape": 1.4861,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3553.43,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 361.51,
+          "rmse": 437.2,
+          "mape": 1.9381,
+          "smape": 1.9337,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3563.8,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 343.13,
+          "rmse": 408.66,
+          "mape": 1.8383,
+          "smape": 1.8348,
+          "directional_accuracy": 75.0,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3550.87,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 352.64,
+          "rmse": 441.57,
+          "mape": 1.8439,
+          "smape": 1.8404,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 89.29
+        },
+        "aic": 573.29,
+        "converged": true
+      }
+    },
+    "S7": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 320.37,
+          "rmse": 413.63,
+          "mape": 1.5989,
+          "smape": 1.5919,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3598.73,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 291.45,
+          "rmse": 380.43,
+          "mape": 1.4928,
+          "smape": 1.4873,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3555.43,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 361.53,
+          "rmse": 437.94,
+          "mape": 1.9383,
+          "smape": 1.9338,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3565.11,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 344.06,
+          "rmse": 409.37,
+          "mape": 1.8434,
+          "smape": 1.8398,
+          "directional_accuracy": 75.0,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3552.04,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 344.78,
+          "rmse": 443.17,
+          "mape": 1.8035,
+          "smape": 1.7987,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 89.29
+        },
+        "aic": 574.29,
+        "converged": true
+      }
+    },
+    "S8": {
+      "gasoline_ron95_iii": {
+        "metrics": {
+          "n": 28,
+          "mae": 282.46,
+          "rmse": 377.67,
+          "mape": 1.4111,
+          "smape": 1.4047,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3588.7,
+        "converged": true
+      },
+      "gasoline_e5_ron92_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 263.07,
+          "rmse": 349.78,
+          "mape": 1.3505,
+          "smape": 1.3459,
+          "directional_accuracy": 67.86,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3542.35,
+        "converged": true
+      },
+      "diesel_005s_ii": {
+        "metrics": {
+          "n": 28,
+          "mae": 296.76,
+          "rmse": 399.33,
+          "mape": 1.589,
+          "smape": 1.5837,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 96.43
+        },
+        "aic": 3529.69,
+        "converged": true
+      },
+      "kerosene_ko": {
+        "metrics": {
+          "n": 28,
+          "mae": 277.78,
+          "rmse": 372.22,
+          "mape": 1.487,
+          "smape": 1.4822,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 100.0
+        },
+        "aic": 3520.06,
+        "converged": true
+      },
+      "diesel_0001s_v": {
+        "metrics": {
+          "n": 28,
+          "mae": 309.89,
+          "rmse": 438.35,
+          "mape": 1.6145,
+          "smape": 1.6078,
+          "directional_accuracy": 64.29,
+          "pi95_coverage": 89.29
+        },
+        "aic": 554.01,
+        "converged": true
+      }
+    }
+  },
+  "selected_v2_configs": {
+    "gasoline_ron95_iii": {
+      "ablation_id": "S8",
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ],
+      "order": [
+        0,
+        1,
+        0
+      ],
+      "val_mae": 276.3,
+      "val_rmse": 378.16,
+      "val_da": 64.29,
+      "aic": 3596.54,
+      "bic": 3617.14,
+      "converged": true,
+      "fallback_count": 0
+    },
+    "gasoline_e5_ron92_ii": {
+      "ablation_id": "S8",
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ],
+      "order": [
+        0,
+        1,
+        0
+      ],
+      "val_mae": 250.67,
+      "val_rmse": 346.77,
+      "val_da": 67.86,
+      "aic": 3551.95,
+      "bic": 3572.56,
+      "converged": true,
+      "fallback_count": 0
+    },
+    "diesel_005s_ii": {
+      "ablation_id": "S8",
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ],
+      "order": [
+        1,
+        1,
+        0
+      ],
+      "val_mae": 296.76,
+      "val_rmse": 399.33,
+      "val_da": 71.43,
+      "aic": 3529.69,
+      "bic": 3553.72,
+      "converged": true,
+      "fallback_count": 0
+    },
+    "kerosene_ko": {
+      "ablation_id": "S8",
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ],
+      "order": [
+        0,
+        1,
+        1
+      ],
+      "val_mae": 268.64,
+      "val_rmse": 367.58,
+      "val_da": 71.43,
+      "aic": 3501.75,
+      "bic": 3525.76,
+      "converged": true,
+      "fallback_count": 0
+    },
+    "diesel_0001s_v": {
+      "ablation_id": "S8",
+      "exog_cols": [
+        "brent_price",
+        "usd_vnd",
+        "brent_wti_spread",
+        "brent_pct_change_safe",
+        "brent_volatility_7d"
+      ],
+      "order": [
+        0,
+        1,
+        0
+      ],
+      "val_mae": 306.96,
+      "val_rmse": 432.88,
+      "val_da": 67.86,
+      "aic": 552.09,
+      "bic": 561.92,
+      "converged": true,
+      "fallback_count": 0
+    }
+  },
+  "tuning_leaderboard_top5": {
+    "gasoline_ron95_iii": [
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          0
+        ],
+        "val_mae": 276.3,
+        "val_rmse": 378.16,
+        "val_da": 64.29,
+        "aic": 3596.54,
+        "bic": 3617.14,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ],
+        "val_mae": 281.13,
+        "val_rmse": 372.39,
+        "val_da": 64.29,
+        "aic": 3572.75,
+        "bic": 3600.19,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          0
+        ],
+        "val_mae": 282.46,
+        "val_rmse": 377.67,
+        "val_da": 67.86,
+        "aic": 3588.7,
+        "bic": 3612.73,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          1
+        ],
+        "val_mae": 283.13,
+        "val_rmse": 382.04,
+        "val_da": 64.29,
+        "aic": 3575.19,
+        "bic": 3599.2,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ],
+        "val_mae": 295.43,
+        "val_rmse": 378.08,
+        "val_da": 64.29,
+        "aic": 3556.47,
+        "bic": 3583.87,
+        "converged": true,
+        "fallback_count": 0
+      }
+    ],
+    "gasoline_e5_ron92_ii": [
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          0
+        ],
+        "val_mae": 250.67,
+        "val_rmse": 346.77,
+        "val_da": 67.86,
+        "aic": 3551.95,
+        "bic": 3572.56,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          1
+        ],
+        "val_mae": 260.13,
+        "val_rmse": 344.92,
+        "val_da": 64.29,
+        "aic": 3528.66,
+        "bic": 3556.09,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ],
+        "val_mae": 262.28,
+        "val_rmse": 339.53,
+        "val_da": 64.29,
+        "aic": 3527.27,
+        "bic": 3554.71,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          0
+        ],
+        "val_mae": 263.07,
+        "val_rmse": 349.78,
+        "val_da": 67.86,
+        "aic": 3542.35,
+        "bic": 3566.38,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ],
+        "val_mae": 275.96,
+        "val_rmse": 348.8,
+        "val_da": 60.71,
+        "aic": 3508.19,
+        "bic": 3535.59,
+        "converged": true,
+        "fallback_count": 0
+      }
+    ],
+    "diesel_005s_ii": [
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          0
+        ],
+        "val_mae": 296.76,
+        "val_rmse": 399.33,
+        "val_da": 71.43,
+        "aic": 3529.69,
+        "bic": 3553.72,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          1
+        ],
+        "val_mae": 298.86,
+        "val_rmse": 396.83,
+        "val_da": 75.0,
+        "aic": 3509.79,
+        "bic": 3533.79,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ],
+        "val_mae": 300.33,
+        "val_rmse": 394.57,
+        "val_da": 75.0,
+        "aic": 3497.09,
+        "bic": 3524.49,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ],
+        "val_mae": 303.67,
+        "val_rmse": 389.88,
+        "val_da": 67.86,
+        "aic": 3505.45,
+        "bic": 3532.88,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          0
+        ],
+        "val_mae": 303.88,
+        "val_rmse": 408.96,
+        "val_da": 64.29,
+        "aic": 3539.73,
+        "bic": 3560.33,
+        "converged": true,
+        "fallback_count": 0
+      }
+    ],
+    "kerosene_ko": [
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          1
+        ],
+        "val_mae": 268.64,
+        "val_rmse": 367.58,
+        "val_da": 71.43,
+        "aic": 3501.75,
+        "bic": 3525.76,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          1
+        ],
+        "val_mae": 270.13,
+        "val_rmse": 364.44,
+        "val_da": 67.86,
+        "aic": 3503.71,
+        "bic": 3531.15,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ],
+        "val_mae": 270.22,
+        "val_rmse": 359.29,
+        "val_da": 71.43,
+        "aic": 3499.89,
+        "bic": 3527.33,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ],
+        "val_mae": 270.82,
+        "val_rmse": 363.31,
+        "val_da": 67.86,
+        "aic": 3488.36,
+        "bic": 3515.76,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          0
+        ],
+        "val_mae": 277.78,
+        "val_rmse": 372.22,
+        "val_da": 71.43,
+        "aic": 3520.06,
+        "bic": 3544.09,
+        "converged": true,
+        "fallback_count": 0
+      }
+    ],
+    "diesel_0001s_v": [
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          0
+        ],
+        "val_mae": 306.96,
+        "val_rmse": 432.88,
+        "val_da": 67.86,
+        "aic": 552.09,
+        "bic": 561.92,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          1,
+          1,
+          0
+        ],
+        "val_mae": 309.89,
+        "val_rmse": 438.35,
+        "val_da": 64.29,
+        "aic": 554.01,
+        "bic": 565.48,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S0",
+        "exog_cols": [],
+        "order": [
+          1,
+          0,
+          1
+        ],
+        "val_mae": 326.35,
+        "val_rmse": 447.9,
+        "val_da": 71.43,
+        "aic": 584.75,
+        "bic": 591.3,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          1
+        ],
+        "val_mae": 328.21,
+        "val_rmse": 455.25,
+        "val_da": 71.43,
+        "aic": 539.95,
+        "bic": 551.23,
+        "converged": true,
+        "fallback_count": 0
+      },
+      {
+        "ablation_id": "S8",
+        "exog_cols": [
+          "brent_price",
+          "usd_vnd",
+          "brent_wti_spread",
+          "brent_pct_change_safe",
+          "brent_volatility_7d"
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ],
+        "val_mae": 337.56,
+        "val_rmse": 440.01,
+        "val_da": 71.43,
+        "aic": 526.89,
+        "bic": 539.56,
+        "converged": true,
+        "fallback_count": 0
+      }
+    ]
+  },
+  "locked_2026_test_benchmark": {
+    "naive_persistence": {
+      "overall": {
+        "n": 218,
+        "mae": 1451.7,
+        "rmse": 2296.64,
+        "mape": 5.2563,
+        "smape": 5.3166,
+        "directional_accuracy": 1.38,
+        "pi95_coverage": null
+      },
+      "tax_changed": {
+        "n": 8,
+        "mae": 2728.75,
+        "rmse": 3437.18,
+        "mape": 11.0868,
+        "smape": 10.19,
+        "directional_accuracy": 25.0,
+        "pi95_coverage": null
+      },
+      "tax_unchanged": {
+        "n": 210,
+        "mae": 1403.05,
+        "rmse": 2241.74,
+        "mape": 5.0342,
+        "smape": 5.1309,
+        "directional_accuracy": 0.48,
+        "pi95_coverage": null
+      },
+      "high_volatility": {
+        "n": 98,
+        "mae": 2719.39,
+        "rmse": 3380.6,
+        "mape": 9.4865,
+        "smape": 9.6231,
+        "directional_accuracy": 0.0,
+        "pi95_coverage": null
+      },
+      "normal_volatility": {
+        "n": 120,
+        "mae": 416.42,
+        "rmse": 498.84,
+        "mape": 1.8017,
+        "smape": 1.7996,
+        "directional_accuracy": 2.5,
+        "pi95_coverage": null
+      },
+      "per_product": {
+        "gasoline_ron95_iii": {
+          "n": 28,
+          "mae": 1462.86,
+          "rmse": 2183.32,
+          "mape": 5.6382,
+          "smape": 5.6533,
+          "directional_accuracy": 0.0,
+          "pi95_coverage": null
+        },
+        "gasoline_e5_ron92_ii": {
+          "n": 60,
+          "mae": 1116.17,
+          "rmse": 1582.22,
+          "mape": 4.8597,
+          "smape": 4.8302,
+          "directional_accuracy": 0.0,
+          "pi95_coverage": null
+        },
+        "diesel_005s_ii": {
+          "n": 60,
+          "mae": 1611.33,
+          "rmse": 2516.18,
+          "mape": 5.4586,
+          "smape": 5.5084,
+          "directional_accuracy": 1.67,
+          "pi95_coverage": null
+        },
+        "kerosene_ko": {
+          "n": 10,
+          "mae": 1768.0,
+          "rmse": 3521.51,
+          "mape": 6.2035,
+          "smape": 6.9652,
+          "directional_accuracy": 0.0,
+          "pi95_coverage": null
+        },
+        "diesel_0001s_v": {
+          "n": 60,
+          "mae": 1569.67,
+          "rmse": 2457.28,
+          "mape": 5.1146,
+          "smape": 5.1792,
+          "directional_accuracy": 3.33,
+          "pi95_coverage": null
+        }
+      }
+    },
+    "sarimax_champion_v1": {
+      "overall": {
+        "n": 218,
+        "mae": 1313.56,
+        "rmse": 2126.04,
+        "mape": 4.7849,
+        "smape": 4.7931,
+        "directional_accuracy": 62.39,
+        "pi95_coverage": 61.47
+      },
+      "tax_changed": {
+        "n": 8,
+        "mae": 2934.16,
+        "rmse": 3431.12,
+        "mape": 11.7774,
+        "smape": 11.0057,
+        "directional_accuracy": 12.5,
+        "pi95_coverage": 25.0
+      },
+      "tax_unchanged": {
+        "n": 210,
+        "mae": 1251.82,
+        "rmse": 2060.04,
+        "mape": 4.5185,
+        "smape": 4.5565,
+        "directional_accuracy": 64.29,
+        "pi95_coverage": 62.86
+      },
+      "high_volatility": {
+        "n": 98,
+        "mae": 2185.05,
+        "rmse": 3041.86,
+        "mape": 7.5433,
+        "smape": 7.5571,
+        "directional_accuracy": 72.45,
+        "pi95_coverage": 39.8
+      },
+      "normal_volatility": {
+        "n": 120,
+        "mae": 601.83,
+        "rmse": 809.26,
+        "mape": 2.5322,
+        "smape": 2.5359,
+        "directional_accuracy": 54.17,
+        "pi95_coverage": 79.17
+      },
+      "per_product": {
+        "gasoline_ron95_iii": {
+          "n": 28,
+          "mae": 1444.22,
+          "rmse": 2054.85,
+          "mape": 5.7084,
+          "smape": 5.6498,
+          "directional_accuracy": 60.71,
+          "pi95_coverage": 57.14
+        },
+        "gasoline_e5_ron92_ii": {
+          "n": 60,
+          "mae": 1037.42,
+          "rmse": 1498.46,
+          "mape": 4.5814,
+          "smape": 4.5473,
+          "directional_accuracy": 66.67,
+          "pi95_coverage": 66.67
+        },
+        "diesel_005s_ii": {
+          "n": 60,
+          "mae": 1437.86,
+          "rmse": 2328.39,
+          "mape": 4.8272,
+          "smape": 4.8099,
+          "directional_accuracy": 60.0,
+          "pi95_coverage": 61.67
+        },
+        "kerosene_ko": {
+          "n": 10,
+          "mae": 1532.86,
+          "rmse": 3028.33,
+          "mape": 5.3982,
+          "smape": 5.9374,
+          "directional_accuracy": 70.0,
+          "pi95_coverage": 80.0
+        },
+        "diesel_0001s_v": {
+          "n": 60,
+          "mae": 1367.86,
+          "rmse": 2292.86,
+          "mape": 4.4129,
+          "smape": 4.4317,
+          "directional_accuracy": 60.0,
+          "pi95_coverage": 55.0
+        }
+      }
+    },
+    "sarimax_v2_optimized": {
+      "overall": {
+        "n": 218,
+        "mae": 1259.82,
+        "rmse": 2082.18,
+        "mape": 4.5499,
+        "smape": 4.5439,
+        "directional_accuracy": 70.18,
+        "pi95_coverage": 62.39
+      },
+      "tax_changed": {
+        "n": 8,
+        "mae": 2541.19,
+        "rmse": 3105.71,
+        "mape": 10.4941,
+        "smape": 9.8115,
+        "directional_accuracy": 62.5,
+        "pi95_coverage": 25.0
+      },
+      "tax_unchanged": {
+        "n": 210,
+        "mae": 1211.01,
+        "rmse": 2033.02,
+        "mape": 4.3234,
+        "smape": 4.3432,
+        "directional_accuracy": 70.48,
+        "pi95_coverage": 63.81
+      },
+      "high_volatility": {
+        "n": 98,
+        "mae": 2152.02,
+        "rmse": 3006.76,
+        "mape": 7.4081,
+        "smape": 7.3937,
+        "directional_accuracy": 78.57,
+        "pi95_coverage": 38.78
+      },
+      "normal_volatility": {
+        "n": 120,
+        "mae": 531.2,
+        "rmse": 702.09,
+        "mape": 2.2157,
+        "smape": 2.2165,
+        "directional_accuracy": 63.33,
+        "pi95_coverage": 81.67
+      },
+      "per_product": {
+        "gasoline_ron95_iii": {
+          "n": 28,
+          "mae": 1359.85,
+          "rmse": 2023.7,
+          "mape": 5.2724,
+          "smape": 5.2124,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 60.71
+        },
+        "gasoline_e5_ron92_ii": {
+          "n": 60,
+          "mae": 971.31,
+          "rmse": 1440.07,
+          "mape": 4.2336,
+          "smape": 4.1869,
+          "directional_accuracy": 71.67,
+          "pi95_coverage": 68.33
+        },
+        "diesel_005s_ii": {
+          "n": 60,
+          "mae": 1411.81,
+          "rmse": 2307.8,
+          "mape": 4.7245,
+          "smape": 4.696,
+          "directional_accuracy": 66.67,
+          "pi95_coverage": 63.33
+        },
+        "kerosene_ko": {
+          "n": 10,
+          "mae": 1405.76,
+          "rmse": 2751.73,
+          "mape": 5.0095,
+          "smape": 5.4776,
+          "directional_accuracy": 90.0,
+          "pi95_coverage": 80.0
+        },
+        "diesel_0001s_v": {
+          "n": 60,
+          "mae": 1325.35,
+          "rmse": 2275.79,
+          "mape": 4.2778,
+          "smape": 4.2811,
+          "directional_accuracy": 68.33,
+          "pi95_coverage": 53.33
+        }
+      }
+    },
+    "sarimax_v2_plus_tax_engine": {
+      "overall": {
+        "n": 218,
+        "mae": 1241.74,
+        "rmse": 2041.02,
+        "mape": 4.4741,
+        "smape": 4.4799,
+        "directional_accuracy": 70.64,
+        "pi95_coverage": 61.93
+      },
+      "tax_changed": {
+        "n": 8,
+        "mae": 2048.43,
+        "rmse": 2240.75,
+        "mape": 8.4276,
+        "smape": 8.0691,
+        "directional_accuracy": 75.0,
+        "pi95_coverage": 12.5
+      },
+      "tax_unchanged": {
+        "n": 210,
+        "mae": 1211.01,
+        "rmse": 2033.02,
+        "mape": 4.3234,
+        "smape": 4.3432,
+        "directional_accuracy": 70.48,
+        "pi95_coverage": 63.81
+      },
+      "high_volatility": {
+        "n": 98,
+        "mae": 2070.85,
+        "rmse": 2923.07,
+        "mape": 7.0622,
+        "smape": 7.0856,
+        "directional_accuracy": 79.59,
+        "pi95_coverage": 39.8
+      },
+      "normal_volatility": {
+        "n": 120,
+        "mae": 564.63,
+        "rmse": 768.04,
+        "mape": 2.3604,
+        "smape": 2.3519,
+        "directional_accuracy": 63.33,
+        "pi95_coverage": 80.0
+      },
+      "per_product": {
+        "gasoline_ron95_iii": {
+          "n": 28,
+          "mae": 1209.48,
+          "rmse": 1752.33,
+          "mape": 4.6543,
+          "smape": 4.6717,
+          "directional_accuracy": 71.43,
+          "pi95_coverage": 60.71
+        },
+        "gasoline_e5_ron92_ii": {
+          "n": 60,
+          "mae": 902.95,
+          "rmse": 1311.13,
+          "mape": 3.9402,
+          "smape": 3.91,
+          "directional_accuracy": 73.33,
+          "pi95_coverage": 70.0
+        },
+        "diesel_005s_ii": {
+          "n": 60,
+          "mae": 1439.99,
+          "rmse": 2325.18,
+          "mape": 4.8495,
+          "smape": 4.8173,
+          "directional_accuracy": 66.67,
+          "pi95_coverage": 61.67
+        },
+        "kerosene_ko": {
+          "n": 10,
+          "mae": 1405.76,
+          "rmse": 2751.73,
+          "mape": 5.0095,
+          "smape": 5.4776,
+          "directional_accuracy": 90.0,
+          "pi95_coverage": 80.0
+        },
+        "diesel_0001s_v": {
+          "n": 60,
+          "mae": 1369.99,
+          "rmse": 2305.44,
+          "mape": 4.459,
+          "smape": 4.4568,
+          "directional_accuracy": 68.33,
+          "pi95_coverage": 51.67
+        }
+      }
+    }
+  },
+  "tax_transitions_2026": [
+    {
+      "product_id": "gasoline_ron95_iii",
+      "prev_date": "2026-03-25",
+      "target_date": "2026-03-27",
+      "y_prev": 29950.0,
+      "y_true": 24330.0,
+      "sarimax_v2_pred": 29842.44,
+      "tax_delta_vnd": -4210.55,
+      "hybrid_pred": 25631.89,
+      "tax_status": "partial_verified_missing_base"
+    },
+    {
+      "product_id": "gasoline_e5_ron92_ii",
+      "prev_date": "2026-03-25",
+      "target_date": "2026-03-27",
+      "y_prev": 28070.0,
+      "y_true": 23320.0,
+      "sarimax_v2_pred": 27955.98,
+      "tax_delta_vnd": -4070.81,
+      "hybrid_pred": 23885.17,
+      "tax_status": "partial_verified_missing_base"
+    },
+    {
+      "product_id": "gasoline_e5_ron92_ii",
+      "prev_date": "2026-06-25",
+      "target_date": "2026-07-01",
+      "y_prev": 19350.0,
+      "y_true": 20780.0,
+      "sarimax_v2_pred": 18927.75,
+      "tax_delta_vnd": 3674.22,
+      "hybrid_pred": 22601.97,
+      "tax_status": "partial_verified_missing_base"
+    },
+    {
+      "product_id": "gasoline_e5_ron92_ii",
+      "prev_date": "2026-10-29",
+      "target_date": "2026-11-05",
+      "y_prev": 26020.0,
+      "y_true": 20890.0,
+      "sarimax_v2_pred": 24760.22,
+      "tax_delta_vnd": 0.0,
+      "hybrid_pred": 24760.22,
+      "tax_status": "partial_verified_missing_base"
+    },
+    {
+      "product_id": "diesel_005s_ii",
+      "prev_date": "2026-03-25",
+      "target_date": "2026-03-27",
+      "y_prev": 37890.0,
+      "y_true": 35440.0,
+      "sarimax_v2_pred": 37253.52,
+      "tax_delta_vnd": -3759.52,
+      "hybrid_pred": 33494.0,
+      "tax_status": "verified_exact"
+    },
+    {
+      "product_id": "diesel_005s_ii",
+      "prev_date": "2026-06-25",
+      "target_date": "2026-07-01",
+      "y_prev": 21860.0,
+      "y_true": 21860.0,
+      "sarimax_v2_pred": 21249.38,
+      "tax_delta_vnd": 2779.95,
+      "hybrid_pred": 24029.33,
+      "tax_status": "verified_exact"
+    },
+    {
+      "product_id": "diesel_0001s_v",
+      "prev_date": "2026-03-25",
+      "target_date": "2026-03-27",
+      "y_prev": 38090.0,
+      "y_true": 35640.0,
+      "sarimax_v2_pred": 37413.4,
+      "tax_delta_vnd": -3771.36,
+      "hybrid_pred": 33642.04,
+      "tax_status": "verified_exact"
+    },
+    {
+      "product_id": "diesel_0001s_v",
+      "prev_date": "2026-06-25",
+      "target_date": "2026-07-01",
+      "y_prev": 23960.0,
+      "y_true": 23960.0,
+      "sarimax_v2_pred": 23698.94,
+      "tax_delta_vnd": 2975.92,
+      "hybrid_pred": 26674.86,
+      "tax_status": "verified_exact"
+    }
+  ],
+  "timing": {
+    "champion_v1_total_fit_s": 0.2151,
+    "v2_total_fit_s": 1.2076,
+    "v2_mean_inference_ms": 8.286
+  }
+}

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { petroTwinApi } from "@/lib/api";
 import { formatChartAxisDate, formatChartDateTime } from "@/lib/chartSeries";
 import {
   computePresetViewport,
@@ -654,22 +655,57 @@ export function MarketCharts({
   const isDark = theme === "dark";
   const numberLocale = locale === "en" ? "en-US" : "vi-VN";
 
-  const { brentPoints, fxPoints } = useMemo(() => {
-    const brentMap = new Map<number, MarketSeriesPoint>();
+  const [brentSpotPoints, setBrentSpotPoints] = useState<MarketSeriesPoint[]>([]);
+  const [wtiSpotPoints, setWtiSpotPoints] = useState<MarketSeriesPoint[]>([]);
+
+  // Fetch ONLY the new unified EIA/FRED Brent Spot (DCOILBRENTEU) & WTI Spot (DCOILWTICO) series
+  useEffect(() => {
+    let active = true;
+    petroTwinApi
+      .getCrudeOilMarket(3500)
+      .then((res) => {
+        if (!active) return;
+        const bPts: MarketSeriesPoint[] = [];
+        const wPts: MarketSeriesPoint[] = [];
+        for (const row of res.series ?? []) {
+          const ms = Date.parse(`${row.date}T00:00:00Z`);
+          if (!Number.isFinite(ms)) continue;
+          if (row.brent_spot !== null && Number.isFinite(row.brent_spot)) {
+            bPts.push({
+              tsMs: ms,
+              rawTs: row.date,
+              value: row.brent_spot,
+              kind: "actual",
+              source: "EIA / FRED · DCOILBRENTEU (Spot)",
+            });
+          }
+          if (row.wti_spot !== null && Number.isFinite(row.wti_spot)) {
+            wPts.push({
+              tsMs: ms,
+              rawTs: row.date,
+              value: row.wti_spot,
+              kind: "actual",
+              source: "EIA / FRED · DCOILWTICO (Spot)",
+            });
+          }
+        }
+        setBrentSpotPoints(bPts.sort((a, b) => a.tsMs - b.tsMs));
+        setWtiSpotPoints(wPts.sort((a, b) => a.tsMs - b.tsMs));
+      })
+      .catch(() => {
+        /* Graceful fallback if crude-oil endpoint is temporarily unreachable */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const fxPoints = useMemo(() => {
     const fxMap = new Map<number, MarketSeriesPoint>();
 
     for (const row of official) {
       const ms = Date.parse(row.effective_at_local);
       if (!Number.isFinite(ms)) continue;
-      if (row.brent_usd_per_barrel !== null && Number.isFinite(row.brent_usd_per_barrel)) {
-        brentMap.set(ms, {
-          tsMs: ms,
-          rawTs: row.effective_at_local,
-          value: row.brent_usd_per_barrel,
-          kind: "actual",
-          source: "EIA / FRED",
-        });
-      }
       if (row.usd_vnd_rate !== null && Number.isFinite(row.usd_vnd_rate)) {
         fxMap.set(ms, {
           tsMs: ms,
@@ -684,16 +720,6 @@ export function MarketCharts({
     for (const row of forecasts) {
       const ms = Date.parse(row.forecasted_at_utc);
       if (!Number.isFinite(ms)) continue;
-      if (row.brent_usd_per_barrel != null && Number.isFinite(row.brent_usd_per_barrel)) {
-        brentMap.set(ms, {
-          tsMs: ms,
-          rawTs: row.forecasted_at_utc,
-          value: row.brent_usd_per_barrel,
-          kind: "actual",
-          source: "EIA / FRED",
-          modelVersion: row.model_version,
-        });
-      }
       if (row.usd_vnd_rate != null && Number.isFinite(row.usd_vnd_rate)) {
         fxMap.set(ms, {
           tsMs: ms,
@@ -706,27 +732,42 @@ export function MarketCharts({
       }
     }
 
-    return {
-      brentPoints: [...brentMap.values()].sort((a, b) => a.tsMs - b.tsMs),
-      fxPoints: [...fxMap.values()].sort((a, b) => a.tsMs - b.tsMs),
-    };
+    return [...fxMap.values()].sort((a, b) => a.tsMs - b.tsMs);
   }, [official, forecasts]);
 
   return (
     <div className="flex w-full flex-col gap-5">
       <InteractiveMarketChartCard
-        title="Brent Crude Oil"
+        title="Brent Crude Oil (Spot)"
         subtitle={
           locale === "en"
-            ? "International benchmark dated Brent crude oil spot price"
-            : "Giá dầu thô Brent quốc tế tham chiếu cho thị trường xăng dầu"
+            ? "EIA/FRED official Brent Europe spot price (DCOILBRENTEU)"
+            : "Giá dầu thô Brent giao ngay chính thức EIA/FRED (DCOILBRENTEU)"
         }
         unit="USD/barrel"
-        sourceLabel="EIA / FRED"
-        points={brentPoints}
+        sourceLabel="EIA / FRED · DCOILBRENTEU"
+        points={brentSpotPoints}
         formatVal={(v) => v.toFixed(2)}
         accentColor={isDark ? "#F59E0B" : "#D97706"}
         accentFill={isDark ? "rgba(245, 158, 11, 0.08)" : "rgba(217, 119, 6, 0.07)"}
+        locale={locale}
+        theme={theme}
+        loadingMore={loadingMore}
+      />
+
+      <InteractiveMarketChartCard
+        title="WTI Crude Oil (Spot)"
+        subtitle={
+          locale === "en"
+            ? "EIA/FRED official WTI Cushing spot price (DCOILWTICO)"
+            : "Giá dầu thô WTI giao ngay chính thức EIA/FRED (DCOILWTICO)"
+        }
+        unit="USD/barrel"
+        sourceLabel="EIA / FRED · DCOILWTICO"
+        points={wtiSpotPoints}
+        formatVal={(v) => v.toFixed(2)}
+        accentColor={isDark ? "#10B981" : "#059669"}
+        accentFill={isDark ? "rgba(16, 185, 129, 0.08)" : "rgba(5, 150, 105, 0.07)"}
         locale={locale}
         theme={theme}
         loadingMore={loadingMore}

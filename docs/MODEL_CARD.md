@@ -1,5 +1,17 @@
 
-# PetroTwin M4 Model Card
+# PetroTwin Model Card (V1 Frozen Champion & V2 SARIMAX-Only Candidate)
+
+> **PetroTwin V2 Candidate Update (`petrotwin-v2-sarimax-candidate@2.0.0`, `artifacts/models/petrotwin-v2/`):**
+> - **Architecture:** SARIMAX-only per-product fuel price forecasting (`S8`: `brent_price`, `usd_vnd`, `brent_wti_spread`, `brent_pct_change_safe`, `brent_volatility_7d`) + preserved BOG Logistic Regression (`bog-logistic-regression-v1`) & BOG Median Scenario (`bog-scenario-median-v1`) + independently versioned rule-based Tax Policy Engine (`petrotwin-tax-engine-v2.0.0`, Method B incremental policy adjustment).
+> - **XGBoost & TreeSHAP:** Permanently retired in PetroTwin V2 (zero `xgboost`/`shap` runtime dependencies).
+> - **Locked 2026 Test Benchmark (`n = 218`, Gold `d15f0bcb467f88f56f75`):**
+>   - `SARIMAX V2 + Tax Policy Engine`: MAE **1,241.74 VND/L**, RMSE **2,041.02 VND/L**, DA **70.64%** (vs Champion V1 MAE `1,313.56`, Naive Persistence MAE `1,451.70`).
+>   - On 2026 tax-transition cycles (`n = 8`, Decision `482/QĐ-TTg`): MAE **2,048.43 VND/L** (-19.4% vs SARIMAX V2 baseline, -30.2% vs V1); on unchanged cycles (`n = 210`): `0.00 VND` distortion.
+> - **Promotion Status:** `retrain_candidate` (`approved_for_production_promotion: false`); production remains on frozen `petrotwin-m4-v1` (with `xgboost.joblib` unloaded) until operator approval. See [V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md](V2_HYBRID_FORECASTING_AND_SARIMAX_REPORT.md).
+
+---
+
+# PetroTwin M4 Model Card (Legacy V1 Frozen Baseline)
 
 ## 1. Model Package Information
 

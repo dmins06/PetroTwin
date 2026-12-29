@@ -1,0 +1,30 @@
+{
+  "blending_rule": {
+    "calm_lt_5pct_w_v3": 0.5,
+    "driver": "abs(brent_cycle_pct)",
+    "e10_fallback_w_v3": 1.0,
+    "moderate_5_to_10pct_w_v3": 0.65,
+    "rule_type": "shock_aware_piecewise",
+    "shock_ge_10pct_w_v3": 0.8
+  },
+  "conformal_intervals": {
+    "levels": [
+      0.8,
+      0.9
+    ],
+    "method": "empirical_past_residual_quantile",
+    "min_samples": 5,
+    "window": 40
+  },
+  "crack_spread_active": true,
+  "features": [
+    "intercept",
+    "brent_cycle_pct",
+    "brent_momentum_pct",
+    "fx_cycle_pct",
+    "crack_spread_delta_usd_bbl"
+  ],
+  "package_id": "petrotwin-unified-v3.2",
+  "schema_version": "petrotwin-unified-feature-schema-v1",
+  "strictly_prior_day": true
+}

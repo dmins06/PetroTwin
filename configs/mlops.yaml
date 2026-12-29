@@ -2,19 +2,26 @@ schema_version: petrotwin-mlops-v1
 
 package:
   registry_path: artifacts/models/registry.json
-  default_package_id: petrotwin-m4-v1
-  default_package_dir: artifacts/models/petrotwin-m4-v1
+  default_package_id: petrotwin-v2-sarimax-candidate
+  default_package_dir: artifacts/models/petrotwin-v2
+  v2_candidate_package_id: petrotwin-v2-sarimax-candidate
+  v2_candidate_package_dir: artifacts/models/petrotwin-v2
+  rollback_package_id: petrotwin-m4-v1
   package_config_path: configs/model_package.yaml
   default_model_role: primary
-  fallback_model_role: backup
+  state_update_strategy: W4_fixed_state_update
+  e10_transfer_strategy: EW1_fixed_transfer_state_update
+  e10_provisional_promotion_approved: false
 
 data:
   processed_dir: data/processed
   current_pointer: data/processed/current.json
   raw_brent_path: data/raw/brent_crude_prices.csv
+  raw_wti_path: data/raw/wti_crude_prices.csv
   raw_fx_path: data/raw/usd_vnd_rates.csv
   raw_domestic_path: data/raw/data_price_petro.csv
   raw_comeco_path: data/raw/comeco_fuel_prices.csv
+  tax_policy_history_path: data/processed/taxes/tax_policy_history.csv
 
 trigger:
   state_path: artifacts/monitoring/trigger_state.json
@@ -23,6 +30,7 @@ trigger:
   retry_backoff_seconds: 1.0
   watched_sources:
     - brent
+    - wti
     - fx
   skip_when_unchanged: true
   default_products:
@@ -33,7 +41,8 @@ trigger:
 
 retrain_policy:
   auto_retrain_on_new_data: false
-  min_official_periods_between_retrains: 4
+  periodic_refit_cycles: 8
+  min_official_periods_between_retrains: 8
   mae_threshold_vnd: 450.0
   rmse_threshold_vnd: 600.0
   min_reconciled_records_for_error_trigger: 8

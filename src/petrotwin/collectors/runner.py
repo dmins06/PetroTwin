@@ -381,7 +381,7 @@ def main() -> None:
         "--require-source",
         action="append",
         default=[],
-        choices=("brent", "fx", "comeco"),
+        choices=("brent", "wti", "fx", "comeco"),
         help="Treat the given collector source as required even if marked optional in config.",
     )
     args = parser.parse_args()
@@ -442,9 +442,11 @@ def main() -> None:
         if args.pipeline_only:
             _print("pipeline_only=true: skipping collector invocations")
             brent_rows = 0
+            wti_rows = 0
             fx_rows = 0
             fuel_rows = 0
             brent_err = None
+            wti_err = None
             fx_err = None
             fuel_err = None
             required_collector_failed = False
@@ -452,11 +454,13 @@ def main() -> None:
             first_error: str | None = None
         else:
             brent_rows, brent_err = run_configured("petrotwin.collectors.brent", "brent")
+            wti_rows, wti_err = run_configured("petrotwin.collectors.wti", "wti")
             fx_rows, fx_err = run_configured("petrotwin.collectors.fx", "fx")
             fuel_rows, fuel_err = run_configured("petrotwin.collectors.comeco", "comeco")
 
             collector_results = {
                 "brent": (brent_rows, brent_err, collector_is_optional("brent")),
+                "wti": (wti_rows, wti_err, collector_is_optional("wti")),
                 "fx": (fx_rows, fx_err, collector_is_optional("fx")),
                 "comeco": (fuel_rows, fuel_err, collector_is_optional("comeco")),
             }
@@ -467,7 +471,7 @@ def main() -> None:
                 name: error for name, (rows, error, optional) in collector_results.items()
                 if rows == -1 and optional
             }
-            first_error = brent_err or fx_err or fuel_err
+            first_error = brent_err or wti_err or fx_err or fuel_err
 
         # ---- Pipeline Stage ------------------------------------------------
         pipeline_status = "skipped"
@@ -504,6 +508,7 @@ def main() -> None:
             "run_at_utc": run_at,
             "mode": mode,
             "brent_new_rows": brent_rows if brent_rows >= 0 else 0,
+            "wti_new_rows": wti_rows if wti_rows >= 0 else 0,
             "fx_new_rows": fx_rows if fx_rows >= 0 else 0,
             "fuel_new_rows": fuel_rows if fuel_rows >= 0 else 0,
             "pipeline_status": pipeline_status,

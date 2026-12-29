@@ -20,7 +20,6 @@ from petrotwin.evaluation.model_benchmark import (
     load_development_data,
 )
 
-from petrotwin.models.xgboost import XGBoostModel
 from petrotwin.models.sarimax import SARIMAXModel
 
 from petrotwin.models.bog import (
@@ -168,11 +167,12 @@ def build_training_metadata(data: pd.DataFrame) -> dict:
 
 def _instantiate_price_model(config: dict, role: str):
     family = config["models"][role]["family"]
-    if family == "xgboost":
-        return XGBoostModel(config["inputs"]["xgboost_config"])
     if family == "sarimax":
         return SARIMAXModel(config["inputs"]["sarimax_config"])
-    raise ValueError(f"Unsupported price model family for {role}: {family}")
+    raise ValueError(
+        f"Unsupported price model family for {role}: {family}. "
+        "PetroTwin V2 uses a SARIMAX-only forecasting architecture."
+    )
 
 
 def fit_price_models(
@@ -181,8 +181,7 @@ def fit_price_models(
 ) -> dict:
 
     models = {
-        role: _instantiate_price_model(config, role)
-        for role in ("primary", "backup")
+        "primary": _instantiate_price_model(config, "primary")
     }
 
     for role, model in models.items():
@@ -462,11 +461,7 @@ def _price_model_schema(config: dict, role: str, model, price_input_columns: lis
         "family": family,
         "input_columns": price_input_columns,
     }
-    if family == "xgboost":
-        base["numeric_features"] = list(model.feature_columns_)
-        base["transformed_feature_names"] = list(model.input_feature_names_)
-        base["known_products"] = sorted(model.known_products_)
-    elif family == "sarimax":
+    if family == "sarimax":
         base["exogenous_columns"] = list(model.exogenous_columns)
         base["fitted_products"] = sorted(model.models_)
     else:
@@ -483,10 +478,7 @@ def _price_model_metadata(config: dict, role: str, model) -> dict:
         "artifact": config["models"][role]["artifact"],
         "is_fitted": bool(model.is_fitted_),
     }
-    if family == "xgboost":
-        base["known_products"] = sorted(model.known_products_)
-        base["feature_count"] = len(model.input_feature_names_)
-    elif family == "sarimax":
+    if family == "sarimax":
         base["fitted_products"] = sorted(model.models_)
         base["history_products"] = sorted(model.histories_)
         base["fit_failure_products"] = sorted(model.fit_failures_)

@@ -1,0 +1,57 @@
+{
+  "generated_at_utc": "2026-12-27T15:46:16Z",
+  "selected_option": "Option A — EIA/FRED Official Spot (DCOILBRENTEU + DCOILWTICO)",
+  "webgia_tradingview_blocker": "Web Gia only embeds TradingView JS widgets (TVC:UKOIL, TVC:USOIL) with no sanctioned public historical export API; user approved Option A (EIA/FRED Spot).",
+  "legacy_brent_archive": {
+    "archived_file": "brent_crude_prices_legacy_eia_fred.csv",
+    "original_path": "data/raw/brent_crude_prices.csv",
+    "sha256": "aa70edf105070cdde921d0351aaec2e187648252b600c10cf3f7fabbed9bbcf5",
+    "row_count": 2175,
+    "first_date": "2018-08-22",
+    "last_date": "2026-12-22",
+    "series_id": "DCOILBRENTEU",
+    "provider": "EIA_FRED",
+    "archived_at_utc": "2026-12-27T15:46:16Z"
+  },
+  "brent_validation": {
+    "rows_total": 2175,
+    "observed_rows": 2113,
+    "first_date": "2018-08-22",
+    "last_date": "2026-12-22",
+    "negative_observations": []
+  },
+  "wti_validation": {
+    "rows_total": 2084,
+    "observed_rows": 2084,
+    "first_date": "2018-08-21",
+    "last_date": "2026-12-22",
+    "negative_observations": [
+      {
+        "date": "2020-04-20",
+        "price": -36.98
+      }
+    ]
+  },
+  "legacy_vs_current_brent_reconciliation": {
+    "common_dates": 2113,
+    "first_common_date": "2018-08-22",
+    "last_common_date": "2026-12-22",
+    "correlation": 1.0,
+    "mae": 0.0,
+    "rmse": 0.0,
+    "max_abs_diff": 0.0,
+    "max_abs_diff_date": "2018-08-22"
+  },
+  "brent_vs_wti_reconciliation": {
+    "common_dates": 2052,
+    "first_common_date": "2018-08-22",
+    "last_common_date": "2026-12-22",
+    "correlation": 0.981114,
+    "mae": 5.2653,
+    "rmse": 6.6331,
+    "max_abs_diff": 54.34,
+    "max_abs_diff_date": "2020-04-20"
+  },
+  "daily_rows": 3051,
+  "fuel_cycle_rows": 1490
+}
