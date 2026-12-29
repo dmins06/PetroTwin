@@ -535,6 +535,270 @@ def _render_svg_to_png(svg_path: Path, png_path: Path, width: int, height: int) 
         wrapper_html.unlink(missing_ok=True)
 
 
+def _load_preds_by_product(csv_path: Path) -> tuple[list[dict[str, str]], dict[str, list[dict[str, str]]]]:
+    all_rows: list[dict[str, str]] = []
+    by_p: dict[str, list[dict[str, str]]] = {}
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
+        for r in csv.DictReader(fh):
+            all_rows.append(r)
+            by_p.setdefault(r["product_id"], []).append(r)
+    for rs in by_p.values():
+        rs.sort(key=lambda r: r["target_date"])
+    return all_rows, by_p
+
+
+def _diesel_compare_panel(
+    x0: float,
+    y0: float,
+    w: float,
+    h: float,
+    title: str,
+    rows: list[dict[str, str]],
+) -> str:
+    ml, mr, mt, mb = 60, 18, 42, 46
+    pw, ph = w - ml - mr, h - mt - mb
+    px, py = x0 + ml, y0 + mt
+    if not rows:
+        return ""
+    ys = [float(r[k]) for r in rows for k in ("y_true", "v2_pred", "unified_pred")]
+    ymin, ymax = min(ys) * 0.96, max(ys) * 1.04
+    n = len(rows)
+    sx = lambda i: px + (i / max(1, n - 1)) * pw
+    sy = lambda v: py + ph - ((v - ymin) / max(1.0, ymax - ymin)) * ph
+    parts = [
+        f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>',
+        f'<text x="{x0 + w / 2:.1f}" y="{y0 + 24:.1f}" text-anchor="middle" font-family="{FONT}" font-size="13.5" font-weight="700" fill="#0f172a">{_esc(title)}</text>',
+    ]
+    for i in range(5):
+        val = ymin + (ymax - ymin) * i / 4
+        yy = sy(val)
+        parts.append(f'<line x1="{px:.1f}" y1="{yy:.1f}" x2="{px + pw:.1f}" y2="{yy:.1f}" stroke="#e2e8f0" stroke-width="1"/>')
+        parts.append(f'<text x="{px - 8:.1f}" y="{yy + 4:.1f}" text-anchor="end" font-family="{FONT}" font-size="10" fill="#64748b">{val:,.0f}</text>')
+    true_pts = " ".join(f"{sx(i):.1f},{sy(float(r['y_true'])):.1f}" for i, r in enumerate(rows))
+    v2_pts = " ".join(f"{sx(i):.1f},{sy(float(r['v2_pred'])):.1f}" for i, r in enumerate(rows))
+    uni_pts = " ".join(f"{sx(i):.1f},{sy(float(r['unified_pred'])):.1f}" for i, r in enumerate(rows))
+    parts.append(f'<polyline points="{true_pts}" fill="none" stroke="#0f172a" stroke-width="2.1" stroke-linejoin="round"/>')
+    parts.append(f'<polyline points="{v2_pts}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4,3" stroke-linejoin="round" opacity="0.85"/>')
+    parts.append(f'<polyline points="{uni_pts}" fill="none" stroke="#10b981" stroke-width="2.0" stroke-linejoin="round"/>')
+    step = max(1, (n - 1) // 5)
+    drawn: list[int] = []
+    for i in range(0, n, step):
+        if (n - 1) - i < max(3, step // 2) and i != n - 1:
+            continue
+        drawn.append(i)
+        parts.append(f'<text x="{sx(i):.1f}" y="{py + ph + 16:.1f}" text-anchor="middle" font-family="{FONT}" font-size="9.5" fill="#64748b">{_esc(rows[i]["target_date"][5:])}</text>')
+    if not drawn or drawn[-1] != n - 1:
+        parts.append(f'<text x="{sx(n - 1):.1f}" y="{py + ph + 16:.1f}" text-anchor="end" font-family="{FONT}" font-size="9.5" fill="#64748b">{_esc(rows[-1]["target_date"][5:])}</text>')
+    lx, ly = px + 6, py + ph + 35
+    parts.append(f'<line x1="{lx}" y1="{ly - 3}" x2="{lx + 16}" y2="{ly - 3}" stroke="#0f172a" stroke-width="2.2"/><text x="{lx + 21}" y="{ly}" font-family="{FONT}" font-size="9.5" fill="#334155">Thực tế</text>')
+    parts.append(f'<line x1="{lx + 82}" y1="{ly - 3}" x2="{lx + 98}" y2="{ly - 3}" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4,2"/><text x="{lx + 103}" y="{ly}" font-family="{FONT}" font-size="9.5" fill="#334155">V2 (main)</text>')
+    parts.append(f'<line x1="{lx + 172}" y1="{ly - 3}" x2="{lx + 188}" y2="{ly - 3}" stroke="#10b981" stroke-width="2.2"/><text x="{lx + 193}" y="{ly}" font-family="{FONT}" font-size="9.5" fill="#334155">Unified V3.2</text>')
+    parts.append(f'<line x1="{px:.1f}" y1="{py + ph:.1f}" x2="{px + pw:.1f}" y2="{py + ph:.1f}" stroke="#94a3b8" stroke-width="1.2"/>')
+    return "\n".join(parts)
+
+
+def _rolling_mae_panel(
+    x0: float,
+    y0: float,
+    w: float,
+    h: float,
+    title: str,
+    rows: list[dict[str, str]],
+    window: int = 8,
+) -> str:
+    ml, mr, mt, mb = 58, 18, 42, 46
+    pw, ph = w - ml - mr, h - mt - mb
+    px, py = x0 + ml, y0 + mt
+    if len(rows) < window:
+        return ""
+    dates_r: list[str] = []
+    v2_roll: list[float] = []
+    uni_roll: list[float] = []
+    for i in range(window - 1, len(rows)):
+        sl = rows[i - window + 1 : i + 1]
+        dates_r.append(rows[i]["target_date"][5:])
+        v2_roll.append(sum(abs(float(r["v2_pred"]) - float(r["y_true"])) for r in sl) / window)
+        uni_roll.append(sum(abs(float(r["unified_pred"]) - float(r["y_true"])) for r in sl) / window)
+    vmax = max(max(v2_roll), max(uni_roll)) * 1.15
+    n = len(dates_r)
+    sx = lambda i: px + (i / max(1, n - 1)) * pw
+    sy = lambda v: py + ph - (v / max(1.0, vmax)) * ph
+    parts = [
+        f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>',
+        f'<text x="{x0 + w / 2:.1f}" y="{y0 + 24:.1f}" text-anchor="middle" font-family="{FONT}" font-size="13.5" font-weight="700" fill="#0f172a">{_esc(title)}</text>',
+    ]
+    for i in range(5):
+        val = vmax * i / 4
+        yy = sy(val)
+        parts.append(f'<line x1="{px:.1f}" y1="{yy:.1f}" x2="{px + pw:.1f}" y2="{yy:.1f}" stroke="#e2e8f0" stroke-width="1"/>')
+        parts.append(f'<text x="{px - 8:.1f}" y="{yy + 4:.1f}" text-anchor="end" font-family="{FONT}" font-size="10" fill="#64748b">{val:,.0f}</text>')
+    v2_pts = " ".join(f"{sx(i):.1f},{sy(v):.1f}" for i, v in enumerate(v2_roll))
+    uni_pts = " ".join(f"{sx(i):.1f},{sy(v):.1f}" for i, v in enumerate(uni_roll))
+    parts.append(f'<polyline points="{v2_pts}" fill="none" stroke="#f59e0b" stroke-width="1.9" stroke-dasharray="4,3" stroke-linejoin="round"/>')
+    parts.append(f'<polyline points="{uni_pts}" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linejoin="round"/>')
+    step = max(1, (n - 1) // 5)
+    drawn: list[int] = []
+    for i in range(0, n, step):
+        if (n - 1) - i < max(3, step // 2) and i != n - 1:
+            continue
+        drawn.append(i)
+        parts.append(f'<text x="{sx(i):.1f}" y="{py + ph + 16:.1f}" text-anchor="middle" font-family="{FONT}" font-size="9.5" fill="#64748b">{_esc(dates_r[i])}</text>')
+    if not drawn or drawn[-1] != n - 1:
+        parts.append(f'<text x="{sx(n - 1):.1f}" y="{py + ph + 16:.1f}" text-anchor="end" font-family="{FONT}" font-size="9.5" fill="#64748b">{_esc(dates_r[-1])}</text>')
+    lx, ly = px + 6, py + ph + 35
+    parts.append(f'<line x1="{lx}" y1="{ly - 3}" x2="{lx + 16}" y2="{ly - 3}" stroke="#f59e0b" stroke-width="1.9" stroke-dasharray="4,2"/><text x="{lx + 21}" y="{ly}" font-family="{FONT}" font-size="9.5" fill="#334155">V2 (main)</text>')
+    parts.append(f'<line x1="{lx + 105}" y1="{ly - 3}" x2="{lx + 121}" y2="{ly - 3}" stroke="#0284c7" stroke-width="2.2"/><text x="{lx + 126}" y="{ly}" font-family="{FONT}" font-size="9.5" fill="#334155">Unified V3.2</text>')
+    parts.append(f'<line x1="{px:.1f}" y1="{py + ph:.1f}" x2="{px + pw:.1f}" y2="{py + ph:.1f}" stroke="#94a3b8" stroke-width="1.2"/>')
+    return "\n".join(parts)
+
+
+def _grouped_compare_panel(
+    x0: float,
+    y0: float,
+    w: float,
+    h: float,
+    title: str,
+    y_label: str,
+    categories: list[str],
+    series: list[tuple[str, list[float], str]],
+) -> str:
+    ml, mr, mt, mb = 60, 18, 42, 54
+    pw, ph = w - ml - mr, h - mt - mb
+    px, py = x0 + ml, y0 + mt
+    vmax = max(v for _, vals, _ in series for v in vals) * 1.18 if series else 1.0
+    parts = [
+        f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>',
+        f'<text x="{x0 + w / 2:.1f}" y="{y0 + 24:.1f}" text-anchor="middle" font-family="{FONT}" font-size="13.5" font-weight="700" fill="#0f172a">{_esc(title)}</text>',
+        f'<text x="{x0 + 16:.1f}" y="{py + ph / 2:.1f}" text-anchor="middle" transform="rotate(-90 {x0 + 16:.1f} {py + ph / 2:.1f})" font-family="{FONT}" font-size="11" fill="#475569">{_esc(y_label)}</text>',
+    ]
+    for i in range(5):
+        val = vmax * i / 4
+        yy = py + ph - (val / vmax) * ph
+        parts.append(f'<line x1="{px:.1f}" y1="{yy:.1f}" x2="{px + pw:.1f}" y2="{yy:.1f}" stroke="#e2e8f0" stroke-width="1"/>')
+        parts.append(f'<text x="{px - 8:.1f}" y="{yy + 4:.1f}" text-anchor="end" font-family="{FONT}" font-size="10" fill="#64748b">{val:,.0f}</text>')
+    nc = max(1, len(categories))
+    ns = max(1, len(series))
+    slot = pw / nc
+    bw = min(38.0, (slot * 0.72) / ns)
+    total_bw = bw * ns + (ns - 1) * 4
+    for ci, cat in enumerate(categories):
+        cx = px + slot * ci + slot / 2
+        start_x = cx - total_bw / 2
+        for si, (_, vals, color) in enumerate(series):
+            v = vals[ci]
+            bh = (v / vmax) * ph
+            bx = start_x + si * (bw + 4)
+            by = py + ph - bh
+            parts.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="3" fill="{color}"/>')
+            parts.append(f'<text x="{bx + bw / 2:.1f}" y="{by - 4:.1f}" text-anchor="middle" font-family="{FONT}" font-size="9.0" font-weight="600" fill="#0f172a">{v:,.0f}</text>')
+        for li, line in enumerate(cat.split("\n")):
+            parts.append(f'<text x="{cx:.1f}" y="{py + ph + 15 + li * 12:.1f}" text-anchor="middle" font-family="{FONT}" font-size="9.8" fill="#334155">{_esc(line)}</text>')
+    lx = px + 6
+    ly = py + ph + 44
+    for sname, _, scol in series:
+        parts.append(f'<rect x="{lx}" y="{ly - 8}" width="10" height="8" rx="2" fill="{scol}"/><text x="{lx + 14}" y="{ly}" font-family="{FONT}" font-size="9.6" fill="#334155">{_esc(sname)}</text>')
+        lx += 28 + len(sname) * 6.0
+    parts.append(f'<line x1="{px:.1f}" y1="{py + ph:.1f}" x2="{px + pw:.1f}" y2="{py + ph:.1f}" stroke="#94a3b8" stroke-width="1.2"/>')
+    return "\n".join(parts)
+
+
+def build_stability_and_tax_svg(csv_path: Path, report: dict[str, Any]) -> str:
+    all_rows, by_p = _load_preds_by_product(csv_path)
+    # Exclude E10 for apples-to-apples V2 vs V3.2 aggregate comparisons (n=204)
+    core_rows = [r for r in all_rows if r["product_id"] != "gasoline_e10_ron95_iii"]
+    diesel = by_p.get("diesel_005s_ii", [])
+
+    # Panel 9: Regime weight distribution across core 2026 cycles
+    c_calm = sum(1 for r in core_rows if float(r.get("w_v3") or 0.5) <= 0.51)
+    c_mod = sum(1 for r in core_rows if 0.51 < float(r.get("w_v3") or 0.5) <= 0.70)
+    c_shock = sum(1 for r in core_rows if float(r.get("w_v3") or 0.5) > 0.70)
+
+    # Panel 10: Error Std (σ) V2 vs Unified V3.2 per fuel
+    err_prods = ["gasoline_e5_ron92_ii", "diesel_005s_ii", "diesel_0001s_v", "gasoline_ron95_iii"]
+    err_labels = ["E5\nRON92", "DO\n0.05S", "DO\n0.001S", "RON95\nIII"]
+    v2_stds, uni_stds = [], []
+    for p in err_prods:
+        rs = by_p.get(p, [])
+        for col, out in (("v2_pred", v2_stds), ("unified_pred", uni_stds)):
+            es = [float(r[col]) - float(r["y_true"]) for r in rs]
+            mu = sum(es) / len(es) if es else 0.0
+            sd = math.sqrt(sum((e - mu) ** 2 for e in es) / len(es)) if es else 0.0
+            out.append(sd)
+
+    # Panel 11: E10 RON95-III 2026 Naive vs Unified V3.2 (MAE, RMSE)
+    e10_m = report["by_product"].get("gasoline_e10_ron95_iii", {})
+    e10_naive = e10_m.get("naive", {})
+    e10_uni = e10_m.get("unified_v2_v31", {})
+
+    # Panel 12: Normal vs Brent-Shock MAE (n=204 core, since tax-changed dates are outside the matched CSV slice)
+    reg_norm = [r for r in core_rows if r.get("regime_shock") != "True"]
+    reg_shock = [r for r in core_rows if r.get("regime_shock") == "True"]
+    _mae = lambda rs, col: (sum(abs(float(r[col]) - float(r["y_true"])) for r in rs) / len(rs)) if rs else 0.0
+
+    W, H = 1520, 880
+    pad, gap, top_h = 22, 18, 68
+    cw = (W - pad * 2 - gap * 2) / 3
+    ch = (H - top_h - pad - gap) / 2
+    x1, x2, x3 = pad, pad + cw + gap, pad + (cw + gap) * 2
+    y1, y2 = top_h, top_h + ch + gap
+
+    p7 = _diesel_compare_panel(x1, y1, cw, ch, "7. Thực tế vs Dự báo 2026 (Diesel 0.05S)", diesel)
+    p8 = _rolling_mae_panel(x2, y1, cw, ch, "8. Sai số tuyệt đối trượt 8 kỳ (Rolling MAE, DO 0.05S)", diesel, window=8)
+    p9 = _bar_panel(
+        x3, y1, cw, ch,
+        f"9. Phân bố chế độ trọng số động w_v3 (n={len(core_rows)})",
+        "Số kỳ điều chỉnh",
+        [
+            ("Bình lặng\n(w=0.50)", float(c_calm), "#0ea5e9"),
+            ("Biến động\n(w=0.65)", float(c_mod), "#f59e0b"),
+            ("Cú sốc\n(w=0.80)", float(c_shock), "#ef4444"),
+        ],
+        unit_suffix=" kỳ",
+    )
+    p10 = _grouped_compare_panel(
+        x1, y2, cw, ch,
+        "10. Độ phân tán sai số σ (Thấp hơn = Ổn định hơn)",
+        "Error Std (VND/lít)",
+        err_labels,
+        [("V2 (main)", v2_stds, "#f59e0b"), ("Unified V3.2", uni_stds, "#10b981")],
+    )
+    p11 = _grouped_compare_panel(
+        x2, y2, cw, ch,
+        f"11. Xăng E10 RON95-III 2026 (Dir: {e10_uni.get('directional_accuracy', 0):.1f}%)",
+        "Sai số (VND/lít)",
+        ["MAE", "RMSE"],
+        [
+            ("Naive", [e10_naive.get("mae") or 0.0, e10_naive.get("rmse") or 0.0], "#94a3b8"),
+            ("Unified V3.2", [e10_uni.get("mae") or 0.0, e10_uni.get("rmse") or 0.0], "#10b981"),
+        ],
+    )
+    p12 = _grouped_compare_panel(
+        x3, y2, cw, ch,
+        "12. MAE kỳ bình thường vs cú sốc Brent (≥8%)",
+        "MAE (VND/lít)",
+        [f"Bình thường\n(n={len(reg_norm)})", f"Cú sốc Brent\n(n={len(reg_shock)})"],
+        [
+            ("Naive", [_mae(reg_norm, "naive_pred"), _mae(reg_shock, "naive_pred")], "#94a3b8"),
+            ("V2 (main)", [_mae(reg_norm, "v2_pred"), _mae(reg_shock, "v2_pred")], "#f59e0b"),
+            ("Unified V3.2", [_mae(reg_norm, "unified_pred"), _mae(reg_shock, "unified_pred")], "#10b981"),
+        ],
+    )
+
+    crack = "Crack Spread ON (RB=F / HO=F)" if report.get("crack_spread_active") else "Crack Spread OFF"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+  <rect width="{W}" height="{H}" fill="#f8fafc"/>
+  <text x="{W / 2:.1f}" y="32" text-anchor="middle" font-family="{FONT}" font-size="20" font-weight="800" fill="#0f172a">PetroTwin Unified Adaptive V3.2 — Phân tích Độ ổn định, E10 &amp; Cú sốc (2026)</text>
+  <text x="{W / 2:.1f}" y="53" text-anchor="middle" font-family="{FONT}" font-size="12.5" fill="#475569">{_esc(f"Dữ liệu thật năm 2026 · {crack} · So sánh trực tiếp với V2 (main)")}</text>
+  {p7}
+  {p8}
+  {p9}
+  {p10}
+  {p11}
+  {p12}
+</svg>
+"""
+
+
 def generate_figures(repo_root: Path) -> list[Path]:
     report_path = repo_root / "reports/v3_direct/v3_benchmark_report.json"
     csv_path = repo_root / "reports/v3_direct/v3_predictions_2026.csv"
@@ -557,6 +821,13 @@ def generate_figures(repo_root: Path) -> list[Path]:
     png2 = out_dir / "02_unified_v32_predictions_pi80.png"
     if _render_svg_to_png(svg2, png2, 1480, 820):
         created.append(png2)
+
+    svg3 = out_dir / "03_unified_v32_stability_and_tax.svg"
+    svg3.write_text(build_stability_and_tax_svg(csv_path, report), encoding="utf-8")
+    created.append(svg3)
+    png3 = out_dir / "03_unified_v32_stability_and_tax.png"
+    if _render_svg_to_png(svg3, png3, 1520, 880):
+        created.append(png3)
 
     return created
 
