@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { PRODUCT_LABELS } from "@/lib/format";
+import { formatPackageDisplayName, PRODUCT_LABELS } from "@/lib/format";
 import type { HealthResponse, MonitoringMetricsResponse, ReadyResponse, StatusResponse } from "@/lib/types";
 import { EmptyPanel } from "./StatePanels";
 import { MetricCard } from "./MetricCard";
@@ -207,7 +207,7 @@ export function SystemHealthView({
     ["Health Status", health?.status ?? "—"],
     ["Readiness HTTP", readyInfo ? `${readyInfo.status} (${readyInfo.body.status})` : "—"],
     ["Readiness Reason", readyInfo?.body.reason ?? "Ready (package + DB verified)"],
-    ["Model Package", `${health?.package_id ?? "—"} (${health?.package_version ?? "—"})`],
+    ["Model Package", `${formatPackageDisplayName(health?.package_id)} (${health?.package_version ?? "—"})`],
     ["Primary Model", health?.primary_model_version ?? "—"],
     ["Backup Model", health?.backup_model_version ?? "—"],
     ["Dataset Run ID", health?.dataset_run_id ?? "—"],

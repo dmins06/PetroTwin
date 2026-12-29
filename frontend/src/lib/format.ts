@@ -40,3 +40,9 @@ export function formatShortTime(ts: string | null | undefined): string {
   if (!ts) return "—";
   return ts.replace("T", " ").slice(0, 19);
 }
+
+export function formatPackageDisplayName(packageId: string | null | undefined): string {
+  if (!packageId) return "—";
+  if (packageId === "petrotwin-v2-sarimax-candidate") return "PetroTwin-v2";
+  return packageId;
+}

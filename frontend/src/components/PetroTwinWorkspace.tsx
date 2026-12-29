@@ -18,6 +18,7 @@ import { GlassSelect } from "@/components/liquid-glass/glass-select";
 import { petroTwinApi, PetroTwinApiError } from "@/lib/api";
 import {
   formatDelta,
+  formatPackageDisplayName,
   formatPct,
   formatShortTime,
   formatVnd,
@@ -485,7 +486,7 @@ export function PetroTwinWorkspace() {
         onSelect={setSection}
         readyOk={readyInfo ? readyInfo.ok : null}
         readyStatus={readyInfo?.status}
-        packageId={health?.package_id ?? null}
+        packageId={health?.package_id ? formatPackageDisplayName(health.package_id) : null}
         locale={locale}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
@@ -767,7 +768,7 @@ export function PetroTwinWorkspace() {
                           : "—"}
                       </div>
                       <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-[#848E9C]">
-                        {t.packageLabel}: {health?.package_id ?? "—"}
+                        {t.packageLabel}: {formatPackageDisplayName(health?.package_id)}
                       </div>
                     </div>
                   </div>
