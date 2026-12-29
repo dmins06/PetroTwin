@@ -1850,12 +1850,16 @@ class PetroTwinForecastService:
         brent_observation_date: str | None,
         usd_vnd_rate: float | None,
         fx_observation_date: str | None,
+        wti_usd_per_barrel: float | None = None,
+        wti_observation_date: str | None = None,
         trigger_fingerprint: str | None = None,
     ) -> dict[str, Any]:
         return self.predict_unified(
             product_ids=list(self.cfg["trigger"]["default_products"]),
             brent_usd_per_barrel=brent_usd_per_barrel,
             brent_observation_date=brent_observation_date,
+            wti_usd_per_barrel=wti_usd_per_barrel,
+            wti_observation_date=wti_observation_date,
             usd_vnd_rate=usd_vnd_rate,
             fx_observation_date=fx_observation_date,
             model_role=str(self.cfg["package"].get("default_model_role", "primary")),

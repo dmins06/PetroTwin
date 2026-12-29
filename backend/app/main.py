@@ -40,6 +40,80 @@ from backend.app.schemas import (
 from petrotwin.tax_engine import TAX_ENGINE_VERSION, TaxPolicyEngine
 from backend.app.service import PetroTwinForecastService
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_TAX_POLICY_HISTORY_PATH = REPO_ROOT / "data" / "processed" / "taxes" / "tax_policy_history.csv"
+_CRUDE_OIL_DAILY_PATH = REPO_ROOT / "data" / "processed" / "crude_oil_daily.csv"
+
+_TAX_ENGINE_CACHE: tuple[int, TaxPolicyEngine] | None = None
+_TAX_HISTORY_CACHE: tuple[int, list[dict[str, Any]]] | None = None
+_CRUDE_OIL_CACHE: tuple[int, list[dict[str, Any]]] | None = None
+
+
+def _get_cached_tax_engine() -> TaxPolicyEngine:
+    global _TAX_ENGINE_CACHE
+    if not _TAX_POLICY_HISTORY_PATH.is_file():
+        raise HTTPException(status_code=503, detail="Historical tax policy dataset unavailable.")
+    mtime_ns = _TAX_POLICY_HISTORY_PATH.stat().st_mtime_ns
+    if _TAX_ENGINE_CACHE is None or _TAX_ENGINE_CACHE[0] != mtime_ns:
+        _TAX_ENGINE_CACHE = (mtime_ns, TaxPolicyEngine.from_csv(_TAX_POLICY_HISTORY_PATH))
+    return _TAX_ENGINE_CACHE[1]
+
+
+def _get_cached_tax_history() -> list[dict[str, Any]]:
+    global _TAX_HISTORY_CACHE
+    if not _TAX_POLICY_HISTORY_PATH.is_file():
+        raise HTTPException(status_code=503, detail="Historical tax policy dataset unavailable.")
+    mtime_ns = _TAX_POLICY_HISTORY_PATH.stat().st_mtime_ns
+    if _TAX_HISTORY_CACHE is None or _TAX_HISTORY_CACHE[0] != mtime_ns:
+        rows: list[dict[str, Any]] = []
+        with _TAX_POLICY_HISTORY_PATH.open("r", encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                rows.append({
+                    "policy_id": r.get("policy_id"),
+                    "fuel_type": r.get("fuel_type"),
+                    "tax_type": r.get("tax_type"),
+                    "import_tax_regime": r.get("import_tax_regime") or "N/A",
+                    "tax_rate": float(r["tax_rate"]) if (r.get("tax_rate") or "").strip() else None,
+                    "tax_amount": float(r["tax_amount"]) if (r.get("tax_amount") or "").strip() else None,
+                    "tax_unit": r.get("tax_unit") or None,
+                    "tax_status": r.get("tax_status") or "unverified",
+                    "verification_status": r.get("verification_status") or "unverified",
+                    "effective_from": r.get("effective_from") or None,
+                    "effective_to": r.get("effective_to") or None,
+                    "published_date": r.get("published_date") or r.get("issued_date") or None,
+                    "document_number": r.get("document_number") or None,
+                    "source_url": r.get("source_url") or None,
+                })
+        rows.sort(key=lambda x: (x["tax_type"] or "", x["effective_from"] or ""))
+        _TAX_HISTORY_CACHE = (mtime_ns, rows)
+    return _TAX_HISTORY_CACHE[1]
+
+
+def _get_cached_crude_oil_series() -> list[dict[str, Any]]:
+    global _CRUDE_OIL_CACHE
+    if not _CRUDE_OIL_DAILY_PATH.is_file():
+        raise HTTPException(status_code=503, detail="Crude oil daily dataset unavailable.")
+    mtime_ns = _CRUDE_OIL_DAILY_PATH.stat().st_mtime_ns
+    if _CRUDE_OIL_CACHE is None or _CRUDE_OIL_CACHE[0] != mtime_ns:
+        series: list[dict[str, Any]] = []
+        with _CRUDE_OIL_DAILY_PATH.open("r", encoding="utf-8-sig", newline="") as fh:
+            for r in csv.DictReader(fh):
+                b = float(r["brent_price"]) if (r.get("brent_price") or "").strip() else None
+                w = float(r["wti_price"]) if (r.get("wti_price") or "").strip() else None
+                fx = float(r["usd_vnd"]) if (r.get("usd_vnd") or "").strip() else None
+                sp = float(r["brent_wti_spread"]) if (r.get("brent_wti_spread") or "").strip() else None
+                if b is None and w is None:
+                    continue
+                series.append({
+                    "date": r["date"],
+                    "brent_spot": b,
+                    "wti_spot": w,
+                    "brent_wti_spread": sp,
+                    "usd_vnd": fx,
+                })
+        _CRUDE_OIL_CACHE = (mtime_ns, series)
+    return _CRUDE_OIL_CACHE[1]
+
 
 def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
     """Application factory supporting dependency injection for unit/integration tests."""
@@ -58,10 +132,11 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
 
     app = FastAPI(
         title="PetroTwin Forecasting & Monitoring API",
-        version="1.0.0",
+        version="2.0.0",
         description=(
-            "Vietnamese domestic fuel price forecasting API serving T35 verified model packages "
-            "(Price + BOG probability + 2 BOG scenarios + TreeSHAP XAI) and T41 monitoring."
+            "Vietnamese domestic fuel price forecasting API serving PetroTwin V2 verified model packages "
+            "(SARIMAX-only Price + Rule-Based Tax Policy Engine + BOG probability + 2 BOG scenarios) "
+            "and T41 monitoring."
         ),
         lifespan=lifespan,
     )
@@ -271,7 +346,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         target_date: str = Query(..., description="ISO date YYYY-MM-DD"),
         as_of_date: str | None = Query(default=None, description="Point-in-time knowledge date YYYY-MM-DD"),
     ) -> dict[str, Any]:
-        engine = TaxPolicyEngine.from_csv()
+        engine = _get_cached_tax_engine()
         snap = engine.resolve_snapshot(product_id, target_date=target_date, as_of_date=as_of_date)
         is_e10 = product_id == "gasoline_e10_ron95_iii"
         return {
@@ -295,33 +370,13 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
         product_id: str,
         tax_type: str | None = Query(default=None, description="Optional filter: VAT, EPT, SCT, IMPORT_DUTY"),
     ) -> dict[str, Any]:
-        csv_path = Path("data/processed/taxes/tax_policy_history.csv")
-        if not csv_path.is_file():
-            raise HTTPException(status_code=503, detail="Historical tax policy dataset unavailable.")
-        rows: list[dict[str, Any]] = []
-        with csv_path.open("r", encoding="utf-8-sig", newline="") as fh:
-            for r in csv.DictReader(fh):
-                if r.get("fuel_type") != product_id:
-                    continue
-                if tax_type and r.get("tax_type") != tax_type.upper():
-                    continue
-                rows.append({
-                    "policy_id": r.get("policy_id"),
-                    "fuel_type": r.get("fuel_type"),
-                    "tax_type": r.get("tax_type"),
-                    "import_tax_regime": r.get("import_tax_regime") or "N/A",
-                    "tax_rate": float(r["tax_rate"]) if (r.get("tax_rate") or "").strip() else None,
-                    "tax_amount": float(r["tax_amount"]) if (r.get("tax_amount") or "").strip() else None,
-                    "tax_unit": r.get("tax_unit") or None,
-                    "tax_status": r.get("tax_status") or "unverified",
-                    "verification_status": r.get("verification_status") or "unverified",
-                    "effective_from": r.get("effective_from") or None,
-                    "effective_to": r.get("effective_to") or None,
-                    "published_date": r.get("published_date") or r.get("issued_date") or None,
-                    "document_number": r.get("document_number") or None,
-                    "source_url": r.get("source_url") or None,
-                })
-        rows.sort(key=lambda x: (x["tax_type"] or "", x["effective_from"] or ""))
+        tax_type_upper = tax_type.upper() if tax_type else None
+        rows = [
+            r
+            for r in _get_cached_tax_history()
+            if r.get("fuel_type") == product_id
+            and (tax_type_upper is None or r.get("tax_type") == tax_type_upper)
+        ]
         return {
             "tax_engine_version": TAX_ENGINE_VERSION,
             "product_id": product_id,
@@ -333,25 +388,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
     def get_crude_oil_market(
         limit: int = Query(default=365, ge=7, le=3500),
     ) -> dict[str, Any]:
-        daily_path = Path("data/processed/crude_oil_daily.csv")
-        if not daily_path.is_file():
-            raise HTTPException(status_code=503, detail="Crude oil daily dataset unavailable.")
-        series: list[dict[str, Any]] = []
-        with daily_path.open("r", encoding="utf-8-sig", newline="") as fh:
-            for r in csv.DictReader(fh):
-                b = float(r["brent_price"]) if (r.get("brent_price") or "").strip() else None
-                w = float(r["wti_price"]) if (r.get("wti_price") or "").strip() else None
-                fx = float(r["usd_vnd"]) if (r.get("usd_vnd") or "").strip() else None
-                sp = float(r["brent_wti_spread"]) if (r.get("brent_wti_spread") or "").strip() else None
-                if b is None and w is None:
-                    continue
-                series.append({
-                    "date": r["date"],
-                    "brent_spot": b,
-                    "wti_spot": w,
-                    "brent_wti_spread": sp,
-                    "usd_vnd": fx,
-                })
+        series = _get_cached_crude_oil_series()
         sliced = series[-limit:]
         latest_brent = next((x for x in reversed(series) if x["brent_spot"] is not None), None)
         latest_wti = next((x for x in reversed(series) if x["wti_spot"] is not None), None)
@@ -381,7 +418,7 @@ def create_app(service: PetroTwinForecastService | None = None) -> FastAPI:
 
     @app.post("/api/v1/tax-scenario", tags=["Tax Policy V2"])
     def simulate_tax_scenario(payload: TaxScenarioRequest) -> dict[str, Any]:
-        engine = TaxPolicyEngine.from_csv()
+        engine = _get_cached_tax_engine()
         result = engine.simulate_scenario(
             scenario_name=payload.scenario_name,
             fuel_type=payload.product_id,

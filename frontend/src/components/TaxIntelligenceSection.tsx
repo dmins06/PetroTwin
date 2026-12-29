@@ -50,6 +50,15 @@ export function formatTaxStatusLabel(
   }
 }
 
+export function getVietnamTodayIso(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function resolveEffectiveImportDuty(
   snap: TaxPolicyResponse["snapshot"] | undefined
 ): TaxComponentSnapshot | undefined {
@@ -102,14 +111,21 @@ function StepLineChart({
   color: string;
 }) {
   const valid = items
-    .map((it) => ({
-      date: it.effective_from ?? "",
-      val: valueAccessor(it),
-      doc: it.document_number ?? "—",
-      status: it.tax_status,
-    }))
-    .filter((p) => p.date && p.val !== null) as Array<{
+    .map((it) => {
+      const dateStr = it.effective_from ?? "";
+      const ts = dateStr ? Date.parse(`${dateStr.slice(0, 10)}T00:00:00Z`) : Number.NaN;
+      return {
+        date: dateStr,
+        ts,
+        val: valueAccessor(it),
+        doc: it.document_number ?? "—",
+        status: it.tax_status,
+      };
+    })
+    .filter((p) => p.date && Number.isFinite(p.ts) && p.val !== null)
+    .sort((a, b) => a.ts - b.ts) as Array<{
     date: string;
+    ts: number;
     val: number;
     doc: string;
     status: string;
@@ -133,11 +149,14 @@ function StepLineChart({
   const vals = valid.map((v) => v.val);
   const minV = Math.min(0, ...vals);
   const maxV = Math.max(...vals, minV + 1);
-  const xStep = valid.length > 1 ? (w - padL - padR) / (valid.length - 1) : 0;
+  const minTs = valid[0].ts;
+  const maxTs = valid[valid.length - 1].ts;
+  const tsSpan = maxTs - minTs;
+  const plotW = w - padL - padR;
 
   const points: string[] = [];
   valid.forEach((pt, idx) => {
-    const x = padL + idx * xStep;
+    const x = tsSpan > 0 ? padL + ((pt.ts - minTs) / tsSpan) * plotW : padL;
     const y = padT + ((maxV - pt.val) / (maxV - minV)) * (h - padT - padB);
     if (idx > 0) {
       const prevY =
@@ -147,6 +166,10 @@ function StepLineChart({
     }
     points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
   });
+  if (tsSpan === 0 && valid.length === 1) {
+    const y0 = padT + ((maxV - valid[0].val) / (maxV - minV)) * (h - padT - padB);
+    points.push(`${(w - padR).toFixed(1)},${y0.toFixed(1)}`);
+  }
 
   return (
     <div className="glass-panel rounded-xl p-4">
@@ -183,7 +206,7 @@ export function TaxIntelligenceSection({
   locale,
   baselineForecastPrice,
 }: TaxIntelligenceSectionProps) {
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => getVietnamTodayIso(), []);
   const [taxPolicy, setTaxPolicy] = useState<TaxPolicyResponse | null>(null);
   const [taxHistory, setTaxHistory] = useState<TaxHistoryItem[]>([]);
   const [crudeOil, setCrudeOil] = useState<CrudeOilMarketResponse | null>(null);

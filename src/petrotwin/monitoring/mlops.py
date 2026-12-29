@@ -280,13 +280,15 @@ def compute_trigger_fingerprint(
     brent_fingerprint: str,
     fx_fingerprint: str,
     domestic_fingerprint: str = "",
+    wti_fingerprint: str = "",
 ) -> str:
-    """Compute a deterministic combined fingerprint for a (Brent, FX[, COMECO]) snapshot."""
-    raw = (
-        f"{brent_fingerprint}|{fx_fingerprint}|{domestic_fingerprint}"
-        if domestic_fingerprint
-        else f"{brent_fingerprint}|{fx_fingerprint}"
-    )
+    """Compute a deterministic combined fingerprint for a (Brent, FX[, COMECO][, WTI]) snapshot."""
+    parts = [brent_fingerprint, fx_fingerprint]
+    if domestic_fingerprint:
+        parts.append(domestic_fingerprint)
+    if wti_fingerprint:
+        parts.append(wti_fingerprint)
+    raw = "|".join(parts)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
@@ -302,6 +304,9 @@ class MarketSnapshot:
     captured_at_utc: str = field(default_factory=_utc_now_iso)
     domestic_date: str | None = None
     domestic_fingerprint: str = ""
+    wti_date: str | None = None
+    wti_value: float | None = None
+    wti_fingerprint: str = ""
 
     def __post_init__(self) -> None:
         if not self.trigger_fingerprint:
@@ -312,6 +317,7 @@ class MarketSnapshot:
                     self.brent_fingerprint,
                     self.fx_fingerprint,
                     self.domestic_fingerprint,
+                    self.wti_fingerprint,
                 ),
             )
 
@@ -345,8 +351,10 @@ def _latest_market_row_from_csv(path: Path, series_hint: str) -> tuple[str | Non
                 "price_usd_per_barrel",
                 "rate_vnd_per_usd",
                 "brent_usd_per_barrel",
+                "wti_usd_per_barrel",
                 "usd_vnd_rate",
                 "Close",
+                "close",
                 "Price",
                 "price",
                 "rate",
@@ -414,11 +422,13 @@ class MarketChangeTrigger:
         brent_csv: str | Path,
         fx_csv: str | Path,
         domestic_csv: str | Path | None = None,
+        wti_csv: str | Path | None = None,
     ) -> None:
         self.state_path = Path(state_path)
         self.brent_csv = Path(brent_csv)
         self.fx_csv = Path(fx_csv)
         self.domestic_csv = Path(domestic_csv) if domestic_csv is not None else None
+        self.wti_csv = Path(wti_csv) if wti_csv is not None else None
 
     def read_current_snapshot(self) -> MarketSnapshot:
         brent_date, brent_val, brent_fp = _latest_market_row_from_csv(self.brent_csv, "brent")
@@ -427,6 +437,11 @@ class MarketChangeTrigger:
             _latest_domestic_signature_from_csv(self.domestic_csv)
             if self.domestic_csv is not None
             else (None, "")
+        )
+        wti_date, wti_val, wti_fp = (
+            _latest_market_row_from_csv(self.wti_csv, "wti")
+            if self.wti_csv is not None
+            else (None, None, "")
         )
         return MarketSnapshot(
             brent_date=brent_date,
@@ -437,6 +452,9 @@ class MarketChangeTrigger:
             fx_fingerprint=fx_fp,
             domestic_date=dom_date,
             domestic_fingerprint=dom_fp,
+            wti_date=wti_date,
+            wti_value=wti_val,
+            wti_fingerprint=wti_fp,
         )
 
     def read_last_state(self) -> dict[str, Any] | None:
@@ -452,7 +470,11 @@ class MarketChangeTrigger:
     ) -> TriggerDecision:
         """Decide whether a new forecast / retrain event should be executed."""
         snapshot = self.read_current_snapshot()
-        watched = ["brent", "fx"] + (["domestic_fuel"] if self.domestic_csv is not None else [])
+        watched = (
+            ["brent", "fx"]
+            + (["wti"] if self.wti_csv is not None else [])
+            + (["domestic_fuel"] if self.domestic_csv is not None else [])
+        )
 
         if force:
             return TriggerDecision(
@@ -471,6 +493,12 @@ class MarketChangeTrigger:
                 snapshot_changed.append("brent")
             if last_state.get("fx_fingerprint") != snapshot.fx_fingerprint:
                 snapshot_changed.append("fx")
+            if (
+                self.wti_csv is not None
+                and snapshot.wti_fingerprint
+                and last_state.get("wti_fingerprint") != snapshot.wti_fingerprint
+            ):
+                snapshot_changed.append("wti")
             if (
                 self.domestic_csv is not None
                 and snapshot.domestic_fingerprint

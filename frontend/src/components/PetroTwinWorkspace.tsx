@@ -40,6 +40,7 @@ import type {
 import { MarketTerminalView } from "./MarketTerminalView";
 import {
   formatTaxPrimaryValue,
+  getVietnamTodayIso,
   resolveEffectiveImportDuty,
   TaxIntelligenceSection,
 } from "./TaxIntelligenceSection";
@@ -203,7 +204,7 @@ export function PetroTwinWorkspace() {
 
   useEffect(() => {
     let active = true;
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getVietnamTodayIso();
     petroTwinApi
       .getTaxPolicy(selectedProduct, todayIso)
       .then((res) => {

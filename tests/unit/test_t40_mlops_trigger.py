@@ -452,3 +452,40 @@ def test_t40_workflow_yaml_wires_trigger_cli_and_mlops_config_defaults() -> None
         "diesel_0001s_v",
         "diesel_005s_ii",
     ]
+
+
+def test_t40_wti_only_change_triggers_forecast_and_deduplicates(tmp_path: Path) -> None:
+    brent_csv, fx_csv = _seed_market_csvs(tmp_path)
+    wti_csv = tmp_path / "wti_crude_prices.csv"
+    wti_csv.write_text(
+        "date,symbol,open,high,low,close\n2026-12-22,USOIL,,,,86.64\n",
+        encoding="utf-8",
+    )
+    trigger = MarketChangeTrigger(
+        state_path=tmp_path / "trigger_state.json",
+        brent_csv=brent_csv,
+        fx_csv=fx_csv,
+        wti_csv=wti_csv,
+    )
+
+    first = trigger.evaluate()
+    assert first.should_trigger is True
+    assert "wti" in first.changed_sources
+    assert first.snapshot.wti_date == "2026-12-22"
+    assert first.snapshot.wti_value == 86.64
+    trigger.record_triggered(first.snapshot, forecast_batch_id="batch-wti-0")
+
+    # No change -> skipped
+    dup = trigger.evaluate(explicit_changed_sources=["wti"])
+    assert dup.should_trigger is False
+
+    # WTI-only update -> must trigger forecast!
+    with wti_csv.open("a", encoding="utf-8") as fh:
+        fh.write("2026-12-23,USOIL,,,,88.10\n")
+
+    wti_only = trigger.evaluate(explicit_changed_sources=["wti"])
+    assert wti_only.should_trigger is True
+    assert wti_only.changed_sources == ["wti"]
+    assert wti_only.snapshot.wti_date == "2026-12-23"
+    assert wti_only.snapshot.wti_value == 88.1
+    assert wti_only.snapshot.trigger_fingerprint != first.snapshot.trigger_fingerprint

@@ -119,6 +119,10 @@ def _invoke_triggered_batch(service: Any, decision: TriggerDecision) -> dict[str
         )
         if "trigger_fingerprint" in sig.parameters or has_var_kw:
             kwargs["trigger_fingerprint"] = decision.snapshot.trigger_fingerprint
+        if "wti_usd_per_barrel" in sig.parameters or has_var_kw:
+            kwargs["wti_usd_per_barrel"] = decision.snapshot.wti_value
+        if "wti_observation_date" in sig.parameters or has_var_kw:
+            kwargs["wti_observation_date"] = decision.snapshot.wti_date
     except (TypeError, ValueError):
         pass
     return service.run_triggered_batch(**kwargs)
@@ -181,6 +185,7 @@ def main(
         brent_csv=cfg["data"]["raw_brent_path"],
         fx_csv=cfg["data"]["raw_fx_path"],
         domestic_csv=cfg["data"].get("raw_comeco_path"),
+        wti_csv=cfg["data"].get("raw_wti_path"),
     )
 
     if args.dry_run:
@@ -198,6 +203,8 @@ def main(
             "snapshot": {
                 "brent_date": decision.snapshot.brent_date,
                 "brent_value": decision.snapshot.brent_value,
+                "wti_date": decision.snapshot.wti_date,
+                "wti_value": decision.snapshot.wti_value,
                 "fx_date": decision.snapshot.fx_date,
                 "fx_value": decision.snapshot.fx_value,
             },
@@ -294,6 +301,8 @@ def main(
             "snapshot": {
                 "brent_date": decision.snapshot.brent_date,
                 "brent_value": decision.snapshot.brent_value,
+                "wti_date": decision.snapshot.wti_date,
+                "wti_value": decision.snapshot.wti_value,
                 "fx_date": decision.snapshot.fx_date,
                 "fx_value": decision.snapshot.fx_value,
             },

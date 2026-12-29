@@ -142,6 +142,9 @@ jobs:
             if python3 -c 'import json, os, sys; raw = os.environ.get("CHANGED_SOURCES", "[]"); srcs = json.loads(raw) if raw and raw != "null" else []; sys.exit(0 if "brent" in srcs else 1)'; then
               EXTRA_ARGS+=(--require-source brent)
             fi
+            if python3 -c 'import json, os, sys; raw = os.environ.get("CHANGED_SOURCES", "[]"); srcs = json.loads(raw) if raw and raw != "null" else []; sys.exit(0 if "wti" in srcs else 1)'; then
+              EXTRA_ARGS+=(--require-source wti)
+            fi
           fi
           python -m petrotwin.collectors.runner ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 

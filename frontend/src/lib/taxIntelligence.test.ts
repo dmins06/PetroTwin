@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatTaxPrimaryValue,
   formatTaxStatusLabel,
+  getVietnamTodayIso,
 } from "../components/TaxIntelligenceSection";
 import type { TaxComponentSnapshot } from "./types";
 
@@ -69,5 +70,11 @@ describe("TaxIntelligenceSection formatting semantics (0% != Unverified)", () =>
       tax_unit: "VND/liter",
     };
     expect(formatTaxPrimaryValue(ept, "vi")).toBe("2,000 VND/lít");
+  });
+
+  it("uses Asia/Ho_Chi_Minh timezone for todayIso between 00:00 and 06:59 ICT", () => {
+    // 2026-12-28 18:30:00 UTC == 2026-12-29 01:30:00 ICT (+07:00)
+    const earlyMorningIct = new Date("2026-12-28T18:30:00Z");
+    expect(getVietnamTodayIso(earlyMorningIct)).toBe("2026-12-29");
   });
 });
