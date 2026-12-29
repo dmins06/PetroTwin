@@ -2185,7 +2185,7 @@ export function PetroTwinWorkspace() {
                               <button
                                 type="button"
                                 disabled={forecasting}
-                                onClick={() => void runForecast()}
+                                onClick={() => void runLiveForecast()}
                                 className="rounded-full bg-sky-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-150 hover:bg-sky-500 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 {forecasting
