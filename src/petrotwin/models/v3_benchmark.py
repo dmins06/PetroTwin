@@ -216,7 +216,15 @@ def _load_domestic_history(repo_root: Path) -> dict[str, list[tuple[date, float]
                     continue
                 if price <= 0:
                     continue
-                d_str = (r.get("effective_date") or r.get("date") or "").strip()[:10]
+                eff_time = (r.get("effective_time") or "").strip()
+                eff_str = (r.get("effective_date") or "").strip()[:10]
+                date_str = (r.get("date") or "").strip()[:10]
+                if eff_time == "24:00" and date_str:
+                    d_str = date_str
+                elif eff_str:
+                    d_str = eff_str
+                else:
+                    d_str = date_str
                 if not d_str:
                     continue
                 by_prod.setdefault(pid, {})[date.fromisoformat(d_str)] = price
