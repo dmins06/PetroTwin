@@ -231,11 +231,11 @@ def _fetch_html(
     s = session or requests.Session()
     headers = {
         "User-Agent": (
-            "Mozilla/5.0 (compatible; PetroTwin-COMECOCollector/1.0; "
-            "+https://github.com/dmins06/PetroTwin-)"
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         ),
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "vi,en;q=0.9",
+        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
     }
 
     last_exc: Exception | None = None
@@ -248,7 +248,8 @@ def _fetch_html(
             # 5xx server errors trigger retries
             if resp.status_code >= 500:
                 resp.raise_for_status()
-            resp.encoding = resp.encoding or "utf-8"
+            if not resp.encoding or resp.encoding.lower() in ("iso-8859-1", "latin-1"):
+                resp.encoding = "utf-8"
             return resp.text
         except requests.HTTPError as exc:
             last_exc = exc
@@ -649,7 +650,20 @@ def run(current_date: date | None = None) -> int:
         try:
             eff_date, eff_time, price_records = _parse_comeco_html(html, current_date=current_date)
         except Exception as exc:
-            _log("parse_error", category="parsing_failure", deterministic=True, error=str(exc))
+            err_msg = str(exc)
+            title_match = re.search(r"<title[^>]*>(.*?)</title>", html or "", re.I | re.S)
+            html_title = " ".join(title_match.group(1).split()) if title_match else ""
+            html_snippet = " ".join((html or "")[:300].split())
+            is_transient_missing_section = "Could not find 'Giá bán lẻ xăng dầu'" in err_msg
+            _log(
+                "parse_error",
+                category="parsing_failure",
+                deterministic=not is_transient_missing_section,
+                error=err_msg,
+                html_len=len(html or ""),
+                html_title=html_title[:160],
+                html_snippet=html_snippet,
+            )
             sys.exit(1)
 
         # ---- Freshness validation ----------------------------------------------
