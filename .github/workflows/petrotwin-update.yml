@@ -3,6 +3,12 @@ run-name: "PetroTwin Update [${{ github.event.client_payload.dispatch_id || gith
 
 on:
   workflow_dispatch:
+    inputs:
+      pipeline_only:
+        description: "Skip live collectors and publish current tracked raw CSVs to TiDB"
+        required: false
+        type: boolean
+        default: false
   repository_dispatch:
     types:
       - petrotwin_new_data
@@ -132,10 +138,13 @@ jobs:
         shell: bash
         env:
           CHANGED_SOURCES: ${{ toJSON(github.event.client_payload.changed_sources) }}
+          PIPELINE_ONLY: ${{ inputs.pipeline_only || 'false' }}
         run: |
           set -euo pipefail
           EXTRA_ARGS=()
-          if [ "${GITHUB_EVENT_NAME}" = "repository_dispatch" ]; then
+          if [ "${PIPELINE_ONLY}" = "true" ]; then
+            EXTRA_ARGS+=(--pipeline-only)
+          elif [ "${GITHUB_EVENT_NAME}" = "repository_dispatch" ]; then
             if python3 -c 'import json, os, sys; raw = os.environ.get("CHANGED_SOURCES", "[]"); srcs = json.loads(raw) if raw and raw != "null" else []; sys.exit(0 if "fx" in srcs else 1)'; then
               EXTRA_ARGS+=(--require-source fx)
             fi
