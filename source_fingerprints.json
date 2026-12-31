@@ -1,24 +1,12 @@
 {
-  "last_published_at_utc": "2026-12-31T12:37:27.447340Z",
-  "last_published_bundle_id": "31adcb7b56739372d9508dde26a6a07ad9e35405f6dbcc2e95f1d4b3dcb40e14",
+  "last_published_at_utc": "2026-12-31T20:20:34.452764Z",
+  "last_published_bundle_id": "8f89deb8717e207f435ce3d22646e11bf2f89da90c45431bab813e2d16f1e89d",
   "last_published_fingerprints": {
     "brent": "6bfeb55968b988942927c370219d1e65f127fc6a013fdaafe3ff8ef362151988",
     "domestic_fuel": "3e5f5d5aa5601e3ad71a7759f083dedb0b9fdc51099fd8d96cf53bc9562ed215",
-    "fx": "a899303af958b1024320357f723b317fb03c6885c41dbdcca8a1aea5327a5f09",
+    "fx": "6bdce0dcf58aa220b6c3060fb59c4a0c5616dfd7b2704fff4316c7421b3f9bd6",
     "wti": "8e900693065aa683b17795e22f96aa9c44ec9dc00fe8ca9773bfc4bf3ee74582"
   },
-  "pending_dispatch": {
-    "change_bundle_id": "8f89deb8717e207f435ce3d22646e11bf2f89da90c45431bab813e2d16f1e89d",
-    "changed_sources": [
-      "fx"
-    ],
-    "dispatch_id": "disp-8f89deb8717e-20261231T201836",
-    "dispatched_at_utc": "2026-12-31T20:18:37.175213Z",
-    "fingerprints": {
-      "brent": "6bfeb55968b988942927c370219d1e65f127fc6a013fdaafe3ff8ef362151988",
-      "fx": "6bdce0dcf58aa220b6c3060fb59c4a0c5616dfd7b2704fff4316c7421b3f9bd6",
-      "wti": "8e900693065aa683b17795e22f96aa9c44ec9dc00fe8ca9773bfc4bf3ee74582"
-    }
-  },
+  "pending_dispatch": null,
   "schema_version": "petrotwin-detector-state-v1"
 }
