@@ -588,6 +588,16 @@ def test_future_effective_date_raises_value_error():
         comeco._parse_comeco_html(html)
 
 
+def test_utc_previous_day_accepts_vietnam_today_effective_date(monkeypatch):
+    """At 19:27 UTC on Dec 31 (= 02:27 ICT on Jan 1), an effective date of Jan 1 must be accepted."""
+    monkeypatch.setattr(comeco, "_vietnam_today", lambda: date(2027, 1, 1))
+    html = valid_comeco_html("01/01/2027", "00:00")
+    eff_date, eff_time, records = comeco._parse_comeco_html(html)
+    assert eff_date == date(2027, 1, 1)
+    assert eff_time == "00:00"
+    assert len(records) == 4
+
+
 def test_run_appends_when_same_date_but_different_time(monkeypatch, tmp_path):
     """Observations on the same calendar date with different effective times are not duplicates."""
     csv_file = tmp_path / "data_price_petro.csv"

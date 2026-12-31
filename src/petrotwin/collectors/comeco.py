@@ -37,7 +37,7 @@ import re
 import sys
 import tempfile
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Sequence
 
@@ -107,8 +107,16 @@ def _log(event: str, **kwargs: object) -> None:
 # Helpers
 # ---------------------------------------------------------------------------
 
+VIETNAM_TZ = timezone(timedelta(hours=7))
+
+
 def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _vietnam_today() -> date:
+    """Return the current calendar date in Vietnam (UTC+7 / Asia/Ho_Chi_Minh)."""
+    return datetime.now(VIETNAM_TZ).date()
 
 
 def _repo_root() -> Path:
@@ -166,7 +174,7 @@ def _check_freshness(eff_date: date, today: date | None = None) -> tuple[bool, i
     Returns:
         (is_stale, days_since_announcement)
     """
-    current_date = today or date.today()
+    current_date = today or _vietnam_today()
     days_since = (current_date - eff_date).days
     max_days = _get_max_age_days()
     is_stale = days_since > max_days
@@ -355,7 +363,7 @@ def _parse_comeco_html(
     if eff_time is None:
         raise ValueError("Could not extract effective time from COMECO pricing section.")
 
-    today = current_date or date.today()
+    today = current_date or _vietnam_today()
     if eff_date > today:
         raise ValueError(
             f"Effective date {eff_date.isoformat()} is in the future relative to current date {today.isoformat()}."
@@ -495,7 +503,7 @@ def _build_csv_rows(
     tables).
     """
     _ = previous_prices  # Preserved in signature for caller compatibility; never used for inference.
-    today_str = date.today().isoformat()
+    today_str = _vietnam_today().isoformat()
     eff_date_str = announcement_date.isoformat()
     rows: list[dict[str, str]] = []
 
