@@ -91,8 +91,8 @@
     "end": "2026-12-31",
     "start": "2018-08-21"
   },
-  "fuel_cycle_rows_total": 7470,
-  "generated_at_utc": "2026-12-31T19:01:07Z",
+  "fuel_cycle_rows_total": 7490,
+  "generated_at_utc": "2026-12-31T19:45:56Z",
   "policy_conflicts": 0,
   "policy_counts_by_tax_type": {
     "EPT": 127,
