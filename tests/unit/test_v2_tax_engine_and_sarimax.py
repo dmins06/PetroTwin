@@ -101,7 +101,8 @@ def test_decision_482_does_not_affect_kerosene(engine: TaxPolicyEngine) -> None:
 
 def test_decision_482_extension_and_statutory_restoration(engine: TaxPolicyEngine) -> None:
     """On 2026-04-16, 19/2026/QH16 seamlessly extends Decision 482 (delta=0);
-    on 2027-04-01 after 43/2026/NQ-CP expires (2027-03-31), EPT & VAT restore upward."""
+    on 2027-01-01 VAT restores to 10% while 54/2026/NQ-CP keeps EPT at 0 through 2027-03-31;
+    on 2027-04-01 EPT restores upward to 579/2018/UBTVQH14."""
     ext = engine.compute_policy_delta(
         fuel_type="diesel_005s_ii",
         baseline_price_vnd=32960.0,
@@ -113,16 +114,31 @@ def test_decision_482_extension_and_statutory_restoration(engine: TaxPolicyEngin
     assert ext.verified_delta_vnd == 0.0
     assert ext.target_snapshot.vat.document_number == "19/2026/QH16"
 
-    restored = engine.compute_policy_delta(
+    restored_vat = engine.compute_policy_delta(
         fuel_type="diesel_005s_ii",
         baseline_price_vnd=25000.0,
         reference_date="2026-12-31",
         target_date="2027-01-01",
         as_of_date="2027-01-01",
     )
-    assert restored.policy_changed is True
-    assert restored.verified_delta_vnd > 4000.0
-    assert restored.adjusted_forecast_vnd > 25000.0
+    assert restored_vat.policy_changed is True
+    assert restored_vat.ept_delta_vnd == 0.0
+    assert restored_vat.target_snapshot.ept.document_number == "54/2026/NQ-CP"
+    assert restored_vat.vat_delta_vnd == 2500.0
+    assert restored_vat.verified_delta_vnd == 2500.0
+    assert restored_vat.adjusted_forecast_vnd == 27500.0
+
+    restored_ept = engine.compute_policy_delta(
+        fuel_type="diesel_005s_ii",
+        baseline_price_vnd=27500.0,
+        reference_date="2027-03-31",
+        target_date="2027-04-01",
+        as_of_date="2027-04-01",
+    )
+    assert restored_ept.policy_changed is True
+    assert restored_ept.ept_delta_vnd == 2200.0  # EPT 0 -> 2000 VND/L at 10% VAT
+    assert restored_ept.vat_delta_vnd == 0.0
+    assert restored_ept.adjusted_forecast_vnd == 29700.0
 
 
 def test_point_in_time_prevents_future_policy_leakage(engine: TaxPolicyEngine) -> None:

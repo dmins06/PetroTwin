@@ -185,6 +185,18 @@ def test_2026_to_2027_sct_restoration_and_expiry_transitions() -> None:
     sct_apr = get_tax_policy("gasoline_e10_ron95_iii", "SCT", "2027-04-01", as_of)
     assert (sct_apr.document_number, sct_apr.tax_rate) == ("66/2025/QH15", 7.0)
 
+    # Once 54/2026/NQ-CP is issued/published on 2026-12-31: EPT stays 0 VND/L through 2027-03-31
+    # for all fuel types, then restores to 579/2018/UBTVQH14 on 2027-04-01
+    as_of_dec31 = "2026-12-31"
+    for fuel in ("gasoline_e10_ron95_iii", "gasoline_ron95_iii", "diesel_005s_ii", "kerosene_ko", "fuel_oil_35s"):
+        for d in ("2027-01-01", "2027-03-31"):
+            ept_q1 = get_tax_policy(fuel, "EPT", d, as_of_dec31)
+            assert (ept_q1.document_number, ept_q1.tax_status, ept_q1.tax_amount) == ("54/2026/NQ-CP", "zero_rated", 0.0)
+    ept_apr_gas = get_tax_policy("gasoline_e10_ron95_iii", "EPT", "2027-04-01", as_of_dec31)
+    ept_apr_diesel = get_tax_policy("diesel_005s_ii", "EPT", "2027-04-01", as_of_dec31)
+    assert (ept_apr_gas.document_number, ept_apr_gas.tax_amount) == ("579/2018/UBTVQH14", 4000.0)
+    assert (ept_apr_diesel.document_number, ept_apr_diesel.tax_amount) == ("579/2018/UBTVQH14", 2000.0)
+
 
 def test_point_in_time_backtest_anti_leakage_on_superseding_decree() -> None:
     """Backtesting on 2026-03-20 for target_date=2026-04-01 must see 204/2025/QH15 (8% VAT),
@@ -250,7 +262,7 @@ def test_full_tax_etl_pipeline_and_tidb_migration_contract(tmp_path: Path, monke
         end_date=date(2026, 3, 28),
     )
     assert report["policy_conflicts"] == 0
-    assert report["total_documents_collected"] == 29
+    assert report["total_documents_collected"] == 30
     assert report["daily_verified_coverage_pct"] == 80.0
     assert report["coverage_by_tax_and_regime"]["IMPORT_DUTY:weighted_average_actual"]["verified_coverage_pct"] == 0.0
 
@@ -267,7 +279,7 @@ def test_full_tax_etl_pipeline_and_tidb_migration_contract(tmp_path: Path, monke
     monkeypatch.setattr(pymysql, "connect", lambda **kwargs: fake_conn)
 
     counts = load_taxes_to_tidb(tmp_path, RAW_TAX_DIR)
-    assert counts["sources"] == 29
-    assert counts["policies"] == 316
+    assert counts["sources"] == 30
+    assert counts["policies"] == 326
     assert fake_conn.commit.call_count == 1
     assert fake_conn.rollback.call_count == 0

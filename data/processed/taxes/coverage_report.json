@@ -1,107 +1,107 @@
 {
   "coverage_by_fuel_type": {
     "diesel_0001s_v": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "diesel_0005s_iv": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "diesel_005s_ii": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "fuel_oil_35s": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "fuel_oil_3s": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "gasoline_e10_ron95_iii": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "gasoline_e5_ron92_ii": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "gasoline_ron95_iii": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "gasoline_ron95_iv": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     },
     "kerosene_ko": {
-      "total_daily_rows": 15255,
+      "total_daily_rows": 15275,
       "verified_coverage_pct": 80.0,
-      "verified_daily_rows": 12204
+      "verified_daily_rows": 12220
     }
   },
   "coverage_by_tax_and_regime": {
     "EPT": {
-      "total_daily_rows": 30510,
+      "total_daily_rows": 30550,
       "unverified_daily_rows": 0,
       "verified_coverage_pct": 100.0,
-      "verified_daily_rows": 30510
+      "verified_daily_rows": 30550
     },
     "IMPORT_DUTY:MFN": {
-      "total_daily_rows": 30510,
+      "total_daily_rows": 30550,
       "unverified_daily_rows": 0,
       "verified_coverage_pct": 100.0,
-      "verified_daily_rows": 30510
+      "verified_daily_rows": 30550
     },
     "IMPORT_DUTY:weighted_average_actual": {
-      "total_daily_rows": 30510,
-      "unverified_daily_rows": 30510,
+      "total_daily_rows": 30550,
+      "unverified_daily_rows": 30550,
       "verified_coverage_pct": 0.0,
       "verified_daily_rows": 0
     },
     "SCT": {
-      "total_daily_rows": 30510,
+      "total_daily_rows": 30550,
       "unverified_daily_rows": 0,
       "verified_coverage_pct": 100.0,
-      "verified_daily_rows": 30510
+      "verified_daily_rows": 30550
     },
     "VAT": {
-      "total_daily_rows": 30510,
+      "total_daily_rows": 30550,
       "unverified_daily_rows": 0,
       "verified_coverage_pct": 100.0,
-      "verified_daily_rows": 30510
+      "verified_daily_rows": 30550
     }
   },
-  "daily_rows_total": 152550,
-  "daily_rows_verified": 122040,
+  "daily_rows_total": 152750,
+  "daily_rows_verified": 122200,
   "daily_source_traceable_pct": 80.0,
   "daily_verified_coverage_pct": 80.0,
   "date_range": {
-    "end": "2026-12-27",
+    "end": "2026-12-31",
     "start": "2018-08-21"
   },
-  "fuel_cycle_rows_total": 7450,
-  "generated_at_utc": "2026-12-27T15:35:24Z",
+  "fuel_cycle_rows_total": 7470,
+  "generated_at_utc": "2026-12-31T19:01:07Z",
   "policy_conflicts": 0,
   "policy_counts_by_tax_type": {
-    "EPT": 117,
+    "EPT": 127,
     "IMPORT_DUTY": 100,
     "SCT": 32,
     "VAT": 67
   },
-  "total_documents_collected": 29,
-  "total_policies": 316,
+  "total_documents_collected": 30,
+  "total_policies": 326,
   "unverified_periods": [
     {
       "effective_from": "2018-08-21",
@@ -195,5 +195,5 @@
     }
   ],
   "unverified_policies": 10,
-  "verified_policies": 306
+  "verified_policies": 316
 }
