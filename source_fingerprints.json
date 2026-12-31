@@ -1,25 +1,12 @@
 {
-  "last_published_at_utc": "2026-12-30T23:53:25.155132Z",
-  "last_published_bundle_id": "c8b0bcff985515d9aa06decf06ece47763ad4bc808d60941cf561aaa3b929f61",
+  "last_published_at_utc": "2026-12-31T12:37:27.447340Z",
+  "last_published_bundle_id": "31adcb7b56739372d9508dde26a6a07ad9e35405f6dbcc2e95f1d4b3dcb40e14",
   "last_published_fingerprints": {
     "brent": "6bfeb55968b988942927c370219d1e65f127fc6a013fdaafe3ff8ef362151988",
-    "domestic_fuel": "3ad6bbc71b5ec7b15bb22a6abc8abb4b0b6fff78bca6d186e986331e8d8539a8",
+    "domestic_fuel": "3e5f5d5aa5601e3ad71a7759f083dedb0b9fdc51099fd8d96cf53bc9562ed215",
     "fx": "a899303af958b1024320357f723b317fb03c6885c41dbdcca8a1aea5327a5f09",
     "wti": "8e900693065aa683b17795e22f96aa9c44ec9dc00fe8ca9773bfc4bf3ee74582"
   },
-  "pending_dispatch": {
-    "change_bundle_id": "31adcb7b56739372d9508dde26a6a07ad9e35405f6dbcc2e95f1d4b3dcb40e14",
-    "changed_sources": [
-      "domestic_fuel"
-    ],
-    "dispatch_id": "disp-31adcb7b5673-20261231T123436",
-    "dispatched_at_utc": "2026-12-31T12:34:37.624131Z",
-    "fingerprints": {
-      "brent": "6bfeb55968b988942927c370219d1e65f127fc6a013fdaafe3ff8ef362151988",
-      "domestic_fuel": "3e5f5d5aa5601e3ad71a7759f083dedb0b9fdc51099fd8d96cf53bc9562ed215",
-      "fx": "a899303af958b1024320357f723b317fb03c6885c41dbdcca8a1aea5327a5f09",
-      "wti": "8e900693065aa683b17795e22f96aa9c44ec9dc00fe8ca9773bfc4bf3ee74582"
-    }
-  },
+  "pending_dispatch": null,
   "schema_version": "petrotwin-detector-state-v1"
 }
