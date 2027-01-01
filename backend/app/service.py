@@ -1283,17 +1283,51 @@ class PetroTwinForecastService:
                     self._fold_stability_cache = None
         return self._fold_stability_cache
 
-    def _default_target_timestamp(self) -> str:
-        # Next Thursday 15:00+07:00 from the latest development date or current date
+    def _default_target_timestamp(self, now_vn: datetime | None = None) -> str:
+        # Next Thursday 15:00+07:00, unless a verified statutory tax transition (VAT/EPT/SCT)
+        # takes effect earlier at 00:00+07:00 on an intervening date (e.g. Jan 1 or Apr 1).
         tz_vn = timezone(timedelta(hours=7))
-        now_vn = datetime.now(tz_vn)
-        days_ahead = (3 - now_vn.weekday()) % 7
-        if days_ahead == 0 and now_vn.hour >= 15:
+        now = now_vn.astimezone(tz_vn) if now_vn is not None else datetime.now(tz_vn)
+        days_ahead = (3 - now.weekday()) % 7
+        if days_ahead == 0 and now.hour >= 15:
             days_ahead = 7
-        target = (now_vn + timedelta(days=days_ahead)).replace(
+        thursday_target = (now + timedelta(days=days_ahead)).replace(
             hour=15, minute=0, second=0, microsecond=0
         )
-        return target.isoformat()
+
+        try:
+            tax_csv = self._tax_policy_csv_path()
+            if tax_csv.is_file():
+                from petrotwin.tax_engine import TaxPolicyEngine
+
+                tax_engine = TaxPolicyEngine.from_csv(tax_csv)
+                as_of = now.date()
+                check_products = list(self.cfg.get("trigger", {}).get("default_products") or [])
+                if not check_products:
+                    check_products = ["gasoline_e5_ron92_ii", "diesel_005s_ii"]
+                day_offset = 1
+                while True:
+                    cand_date = now.date() + timedelta(days=day_offset)
+                    cand_dt = datetime(
+                        cand_date.year, cand_date.month, cand_date.day, 0, 0, 0, tzinfo=tz_vn
+                    )
+                    if cand_dt >= thursday_target:
+                        break
+                    prev_date = cand_date - timedelta(days=1)
+                    for pid in check_products:
+                        prev_snap = tax_engine.resolve_snapshot(pid, prev_date, as_of)
+                        cand_snap = tax_engine.resolve_snapshot(pid, cand_date, as_of)
+                        if (
+                            prev_snap.vat.effective_cash_rate() != cand_snap.vat.effective_cash_rate()
+                            or prev_snap.ept.effective_cash_amount() != cand_snap.ept.effective_cash_amount()
+                            or prev_snap.sct.effective_cash_rate() != cand_snap.sct.effective_cash_rate()
+                        ):
+                            return cand_dt.isoformat()
+                    day_offset += 1
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Skipping tax-transition target date check (%s)", type(exc).__name__)
+
+        return thursday_target.isoformat()
 
     def predict_unified(
         self,

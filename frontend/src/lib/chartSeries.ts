@@ -160,8 +160,10 @@ function compileSeries(
   return { points, segments };
 }
 
+const ICT_OFFSET_MS = 7 * 60 * 60 * 1000;
+
 function dayKey(tsMs: number): string {
-  return new Date(tsMs).toISOString().slice(0, 10);
+  return new Date(tsMs + ICT_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 export function buildDualPriceSeries(params: {
@@ -190,12 +192,13 @@ export function buildDualPriceSeries(params: {
     .filter((d) => Number.isFinite(d.price_value))
     .sort((a, b) => a.effective_at_local.localeCompare(b.effective_at_local));
 
-  const allRawActual: RawPoint[] = [];
+  const allRawActual: Array<RawPoint & { rawTs: string }> = [];
   for (const pt of sortedActual) {
     const ms = Date.parse(pt.effective_at_local);
     if (!Number.isFinite(ms)) continue;
     allRawActual.push({
       tsMs: ms,
+      rawTs: pt.effective_at_local,
       forecastedAtMs: ms,
       dateText: formatChartDateTime(pt.effective_at_local, locale),
       value: pt.price_value,
@@ -211,9 +214,34 @@ export function buildDualPriceSeries(params: {
   const allRawForecast: RawPoint[] = [];
   for (const row of filteredForecasts) {
     if (!Number.isFinite(row.scenario_no_bog)) continue;
-    const tsStr = row.target_effective_at_local || row.forecasted_at_utc;
-    const ms = Date.parse(tsStr);
+    let tsStr = row.actual_effective_at_local || row.target_effective_at_local || row.forecasted_at_utc;
+    let ms = Date.parse(tsStr);
+    let actualHint: number | null = row.actual_price ?? null;
+
+    if (!Number.isFinite(ms)) {
+      tsStr = row.target_effective_at_local || row.forecasted_at_utc;
+      ms = Date.parse(tsStr);
+    }
     if (!Number.isFinite(ms)) continue;
+
+    // If a 1-step forecast was anchored on an earlier actual period (baseMs) with a regular
+    // Thursday target (ms), and an extraordinary off-cycle adjustment (e.g. Jan 1 00:00 tax
+    // change) occurred strictly between baseMs and ms, plot this forecast at that intervening
+    // adjustment so it is preserved instead of overwritten by post-adjustment forecasts.
+    if (!row.actual_effective_at_local && (row.horizon ?? 1) === 1 && row.latest_domestic_effective_at_local) {
+      const baseMs = Date.parse(row.latest_domestic_effective_at_local);
+      if (Number.isFinite(baseMs) && baseMs < ms) {
+        const intervening = allRawActual.find((a) => a.tsMs > baseMs && a.tsMs < ms);
+        if (intervening) {
+          ms = intervening.tsMs;
+          tsStr = intervening.rawTs;
+          if (actualHint === null) {
+            actualHint = intervening.value;
+          }
+        }
+      }
+    }
+
     const fAtMs = Date.parse(row.forecasted_at_utc);
     allRawForecast.push({
       tsMs: ms,
@@ -224,7 +252,7 @@ export function buildDualPriceSeries(params: {
       forecastedAtText: row.forecasted_at_utc
         ? formatChartDateTime(row.forecasted_at_utc, locale)
         : undefined,
-      actualPriceHint: row.actual_price ?? null,
+      actualPriceHint: actualHint,
       value: row.scenario_no_bog,
     });
   }
@@ -258,7 +286,7 @@ export function buildDualPriceSeries(params: {
   }
 
   // Apply calendar time-window filter (1M, 3M, 6M, 1Y, 7d, 30d, 90d, or ALL/all)
-  let rawActual = allRawActual;
+  let rawActual: RawPoint[] = allRawActual;
   let rawForecast = allRawForecast;
   if (range !== "all" && range !== "ALL") {
     const allTimestamps = [
@@ -284,22 +312,26 @@ export function buildDualPriceSeries(params: {
   const actual = compileSeries(rawActual, "actual", null);
   const forecast = compileSeries(rawForecast, "forecast", bridgeAnchor);
 
-  // Cross-link actual & forecast values on matching calendar dates for unified hover tooltips
+  // Cross-link actual & forecast values by exact timestamp first, then ICT calendar date fallback
+  const actualByTs = new Map<number, number>();
   const actualByDay = new Map<string, number>();
   for (const pt of actual.points) {
+    actualByTs.set(pt.tsMs, pt.value);
     actualByDay.set(dayKey(pt.tsMs), pt.value);
   }
+  const forecastByTs = new Map<number, number>();
   const forecastByDay = new Map<string, number>();
   for (const pt of forecast.points) {
+    forecastByTs.set(pt.tsMs, pt.value);
     forecastByDay.set(dayKey(pt.tsMs), pt.value);
   }
   for (const pt of forecast.points) {
     if (pt.pairedActualValue === null || pt.pairedActualValue === undefined) {
-      pt.pairedActualValue = actualByDay.get(dayKey(pt.tsMs)) ?? null;
+      pt.pairedActualValue = actualByTs.get(pt.tsMs) ?? actualByDay.get(dayKey(pt.tsMs)) ?? null;
     }
   }
   for (const pt of actual.points) {
-    pt.pairedForecastValue = forecastByDay.get(dayKey(pt.tsMs)) ?? null;
+    pt.pairedForecastValue = forecastByTs.get(pt.tsMs) ?? forecastByDay.get(dayKey(pt.tsMs)) ?? null;
   }
 
   const hasFutureForecast =

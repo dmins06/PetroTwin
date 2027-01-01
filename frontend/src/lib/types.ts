@@ -178,6 +178,7 @@ export interface LoggedForecastRow {
   brent_usd_per_barrel?: number | null;
   usd_vnd_rate?: number | null;
   latest_domestic_price?: number | null;
+  latest_domestic_effective_at_local?: string | null;
   scenario_no_bog: number;
   scenario_with_bog: number | null;
   assumed_bog_amount: number | null;
@@ -185,6 +186,7 @@ export interface LoggedForecastRow {
   bog_probability: number | null;
   bog_predicted_label?: string | null;
   actual_price: number | null;
+  actual_effective_at_local?: string | null;
   abs_error: number | null;
   status: string;
   explanation?: ExplanationPayload | null;

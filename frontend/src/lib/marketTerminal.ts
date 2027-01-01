@@ -122,29 +122,54 @@ export function buildMarketForecastTableRows(params: {
 }): MarketForecastTableRow[] {
   const { forecasts, official, productId } = params;
 
+  const sortedProductActuals = official
+    .filter((pt) => pt.product_id === productId && Number.isFinite(pt.price_value))
+    .map((pt) => ({
+      tsMs: Date.parse(pt.effective_at_local),
+      effectiveAtLocal: pt.effective_at_local,
+      price: pt.price_value,
+    }))
+    .filter((pt) => Number.isFinite(pt.tsMs))
+    .sort((a, b) => a.tsMs - b.tsMs);
+
   const actualByDay = new Map<string, number>();
-  for (const pt of official) {
-    if (pt.product_id !== productId || !Number.isFinite(pt.price_value)) continue;
-    const key = normalizeDateKey(pt.effective_at_local);
+  for (const pt of sortedProductActuals) {
+    const key = normalizeDateKey(pt.effectiveAtLocal);
     if (key) {
-      actualByDay.set(key, pt.price_value);
+      actualByDay.set(key, pt.price);
     }
   }
 
   return forecasts
     .filter((row) => row.product_id === productId && Number.isFinite(row.scenario_no_bog))
     .map((row) => {
-      const targetKey = normalizeDateKey(row.target_effective_at_local);
-      const matchedActual =
-        row.actual_price !== null && Number.isFinite(row.actual_price)
-          ? row.actual_price
-          : targetKey
-            ? (actualByDay.get(targetKey) ?? null)
-            : null;
+      let effectiveTarget = row.actual_effective_at_local || row.target_effective_at_local;
+      let matchedActual: number | null =
+        row.actual_price !== null && Number.isFinite(row.actual_price) ? row.actual_price : null;
+
+      if (!row.actual_effective_at_local && (row.horizon ?? 1) === 1 && row.latest_domestic_effective_at_local) {
+        const baseMs = Date.parse(row.latest_domestic_effective_at_local);
+        const targetMs = Date.parse(row.target_effective_at_local);
+        if (Number.isFinite(baseMs) && Number.isFinite(targetMs) && baseMs < targetMs) {
+          const intervening = sortedProductActuals.find((a) => a.tsMs > baseMs && a.tsMs < targetMs);
+          if (intervening) {
+            effectiveTarget = intervening.effectiveAtLocal;
+            if (matchedActual === null) {
+              matchedActual = intervening.price;
+            }
+          }
+        }
+      }
+
+      if (matchedActual === null) {
+        const targetKey = normalizeDateKey(effectiveTarget);
+        matchedActual = targetKey ? (actualByDay.get(targetKey) ?? null) : null;
+      }
+
       const errorValue = matchedActual !== null ? row.scenario_no_bog - matchedActual : null;
       return {
         forecastId: row.forecast_id,
-        targetEffectiveAtLocal: row.target_effective_at_local,
+        targetEffectiveAtLocal: effectiveTarget,
         forecastedAtUtc: row.forecasted_at_utc,
         actualPrice: matchedActual,
         predictedPrice: row.scenario_no_bog,

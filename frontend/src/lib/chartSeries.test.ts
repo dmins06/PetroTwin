@@ -170,4 +170,120 @@ describe("buildDualPriceSeries", () => {
     expect(res.hasForecastHistory).toBe(false);
     expect(res.separatorMs).toBeNull();
   });
+
+  it("preserves off-cycle VAT-change forecasts at the intervening official adjustment date instead of letting newer Thursday forecasts overwrite them", () => {
+    const officialWithJan1: OfficialPricePoint[] = [
+      {
+        product_id: "gasoline_e10_ron95_iii",
+        effective_at_local: "2026-12-31T15:00:00+07:00",
+        price_value: 18900,
+        brent_usd_per_barrel: null,
+        usd_vnd_rate: null,
+      },
+      {
+        product_id: "gasoline_e10_ron95_iii",
+        effective_at_local: "2027-01-01T00:00:00+07:00",
+        price_value: 20790,
+        brent_usd_per_barrel: null,
+        usd_vnd_rate: null,
+      },
+    ];
+
+    const forecastsAcrossJan1: LoggedForecastRow[] = [
+      {
+        forecast_id: "fc-dec31",
+        batch_id: "b-dec30",
+        forecasted_at_utc: "2026-12-30T23:53:15Z",
+        target_effective_at_local: "2026-12-31 15:00:00+07:00",
+        latest_domestic_effective_at_local: "2026-12-24T15:00:00+07:00",
+        product_id: "gasoline_e10_ron95_iii",
+        unit_code: "VND/liter",
+        horizon: 1,
+        model_version: "sarimax-v2",
+        model_role: "primary",
+        scenario_no_bog: 18163.12,
+        scenario_with_bog: null,
+        assumed_bog_amount: null,
+        bog_probability: 0.0,
+        actual_price: 18900,
+        actual_effective_at_local: "2026-12-31T15:00:00+07:00",
+        abs_error: 736.88,
+        status: "reconciled",
+      },
+      {
+        forecast_id: "fc-pre-jan1-old-ept",
+        batch_id: "b-1",
+        forecasted_at_utc: "2026-12-31T12:36:54Z",
+        target_effective_at_local: "2027-01-07 15:00:00+07:00",
+        latest_domestic_effective_at_local: "2026-12-31T15:00:00+07:00",
+        product_id: "gasoline_e10_ron95_iii",
+        unit_code: "VND/liter",
+        horizon: 1,
+        model_version: "sarimax-v2",
+        model_role: "primary",
+        scenario_no_bog: 25190,
+        scenario_with_bog: null,
+        assumed_bog_amount: null,
+        bog_probability: 0.0,
+        actual_price: null,
+        abs_error: null,
+        status: "pending_actual",
+      },
+      {
+        forecast_id: "fc-pre-jan1-vat-only",
+        batch_id: "b-2",
+        forecasted_at_utc: "2026-12-31T19:29:11Z",
+        target_effective_at_local: "2027-01-07 15:00:00+07:00",
+        latest_domestic_effective_at_local: "2026-12-31T15:00:00+07:00",
+        product_id: "gasoline_e10_ron95_iii",
+        unit_code: "VND/liter",
+        horizon: 1,
+        model_version: "sarimax-v2",
+        model_role: "primary",
+        scenario_no_bog: 20358.59,
+        scenario_with_bog: null,
+        assumed_bog_amount: null,
+        bog_probability: 0.0,
+        actual_price: null,
+        abs_error: null,
+        status: "pending_actual",
+      },
+      {
+        forecast_id: "fc-post-jan1",
+        batch_id: "b-3",
+        forecasted_at_utc: "2026-12-31T19:59:10Z",
+        target_effective_at_local: "2027-01-07 15:00:00+07:00",
+        latest_domestic_effective_at_local: "2027-01-01T00:00:00+07:00",
+        product_id: "gasoline_e10_ron95_iii",
+        unit_code: "VND/liter",
+        horizon: 1,
+        model_version: "sarimax-v2",
+        model_role: "primary",
+        scenario_no_bog: 20790,
+        scenario_with_bog: null,
+        assumed_bog_amount: null,
+        bog_probability: 0.0,
+        actual_price: null,
+        abs_error: null,
+        status: "pending_actual",
+      },
+    ];
+
+    const res = buildDualPriceSeries({
+      official: officialWithJan1,
+      forecasts: forecastsAcrossJan1,
+      liveForecast: null,
+      productId: "gasoline_e10_ron95_iii",
+      range: "all",
+      locale: "vi",
+    });
+
+    // All three periods are preserved: 2026-12-31 15:00, 2027-01-01 00:00 (20358.59), 2027-01-07 15:00 (20790)
+    expect(res.forecast.points.map((p) => p.value)).toEqual([18163.12, 20358.59, 20790]);
+    expect(res.forecast.points[1].tsMs).toBe(Date.parse("2027-01-01T00:00:00+07:00"));
+    expect(res.forecast.points[1].pairedActualValue).toBe(20790);
+    // Dec 31 actual must NOT collide with Jan 1 00:00 (+07:00) in UTC dayKey
+    expect(res.actual.points[0].pairedForecastValue).toBe(18163.12);
+    expect(res.actual.points[1].pairedForecastValue).toBe(20358.59);
+  });
 });
