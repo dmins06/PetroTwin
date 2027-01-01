@@ -410,6 +410,14 @@ Never put real secrets in source code, README examples, or committed environment
 - [Forecast Monitoring](docs/T41_Forecast_Monitoring.md)
 - [API Specification](docs/T43_API_Specification.md)
 
+## Contributors
+
+- [@dmins06](https://github.com/dmins06)
+- [@sonnny06](https://github.com/sonnny06)
+- [@browndiee](https://github.com/browndiee)
+- [@KietNguyen12363](https://github.com/KietNguyen12363)
+- [@lamvanhau202101-a11y](https://github.com/lamvanhau202101-a11y)
+
 ## Disclaimer
 
 PetroTwin is an educational and research project. Source data can be delayed or stale, and forecasts depend on data quality, model assumptions, and market behavior. Scenario outputs must not be represented as official prices, verified policy effects, or guaranteed predictions.
