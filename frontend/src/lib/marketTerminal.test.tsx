@@ -156,6 +156,80 @@ describe("MarketTerminalView & helpers", () => {
     expect(rows[2].errorValue).toBe(-70);
   });
 
+  it("re-aligns pre-Jan-1 off-cycle forecasts to 2027-01-01 with actual price and reconciled status", () => {
+    const rows = buildMarketForecastTableRows({
+      productId: "gasoline_e10_ron95_iii",
+      official: [
+        {
+          product_id: "gasoline_e10_ron95_iii",
+          effective_at_local: "2026-12-31T15:00:00+07:00",
+          price_value: 18900,
+          brent_usd_per_barrel: null,
+          usd_vnd_rate: null,
+        },
+        {
+          product_id: "gasoline_e10_ron95_iii",
+          effective_at_local: "2027-01-01T00:00:00+07:00",
+          price_value: 20790,
+          brent_usd_per_barrel: null,
+          usd_vnd_rate: null,
+        },
+      ],
+      forecasts: [
+        {
+          forecast_id: "fc-pre-jan1",
+          batch_id: "b-1",
+          forecasted_at_utc: "2026-12-31T19:29:11Z",
+          target_effective_at_local: "2027-01-07 15:00:00+07:00",
+          latest_domestic_effective_at_local: "2026-12-31T15:00:00+07:00",
+          product_id: "gasoline_e10_ron95_iii",
+          unit_code: "VND/liter",
+          horizon: 1,
+          model_version: "sarimax-v2",
+          model_role: "primary",
+          scenario_no_bog: 20358.59,
+          scenario_with_bog: null,
+          assumed_bog_amount: null,
+          bog_probability: 0.0,
+          actual_price: null,
+          abs_error: null,
+          status: "pending_actual",
+        },
+        {
+          forecast_id: "fc-post-jan1",
+          batch_id: "b-2",
+          forecasted_at_utc: "2026-12-31T19:59:10Z",
+          target_effective_at_local: "2027-01-07 15:00:00+07:00",
+          latest_domestic_effective_at_local: "2027-01-01T00:00:00+07:00",
+          product_id: "gasoline_e10_ron95_iii",
+          unit_code: "VND/liter",
+          horizon: 1,
+          model_version: "sarimax-v2",
+          model_role: "primary",
+          scenario_no_bog: 20790,
+          scenario_with_bog: null,
+          assumed_bog_amount: null,
+          bog_probability: 0.0,
+          actual_price: null,
+          abs_error: null,
+          status: "pending_actual",
+        },
+      ],
+    });
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0].forecastId).toBe("fc-post-jan1");
+    expect(rows[0].targetEffectiveAtLocal).toBe("2027-01-07 15:00:00+07:00");
+    expect(rows[0].actualPrice).toBeNull();
+    expect(rows[0].status).toBe("pending_actual");
+
+    expect(rows[1].forecastId).toBe("fc-pre-jan1");
+    expect(rows[1].targetEffectiveAtLocal).toBe("2027-01-01T00:00:00+07:00");
+    expect(rows[1].actualPrice).toBe(20790);
+    expect(rows[1].status).toBe("reconciled");
+    expect(rows[1].errorValue).toBeCloseTo(-431.41, 2);
+  });
+
   it("renders MarketTerminalView with responsive chart, 3-item legend, multiple forecasts, and no RUN FORECAST placeholder", () => {
     const batch: ForecastResponse = {
       batch_id: "b-3",

@@ -25,6 +25,7 @@ import {
   TARGET_PRODUCTS,
 } from "@/lib/format";
 import { getProductLabel, UI_TEXT, type Locale, type ThemeMode } from "@/lib/i18n";
+import { resolveLoggedForecastRows } from "@/lib/marketTerminal";
 import type {
   ForecastHistoryResponse,
   ForecastRequest,
@@ -460,6 +461,15 @@ export function PetroTwinWorkspace() {
     const byId = new Map(productsData.products.map((p) => [p.product_id, p]));
     return TARGET_PRODUCTS.map((pid) => byId.get(pid)).filter(Boolean);
   }, [productsData]);
+
+  const resolvedForecastHistory = useMemo(
+    () =>
+      resolveLoggedForecastRows(
+        historyData?.continuous_forecasts ?? [],
+        historyData?.official_actuals ?? []
+      ),
+    [historyData]
+  );
 
   const selectedUnit =
     productsData?.products.find((p) => p.product_id === selectedProduct)?.unit_code ?? "VND/liter";
@@ -1033,7 +1043,7 @@ export function PetroTwinWorkspace() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 font-mono tabular-nums dark:divide-[#1E232D]">
-                            {[...(historyData?.continuous_forecasts ?? [])]
+                            {[...resolvedForecastHistory]
                               .reverse()
                               .slice(0, 8)
                               .map((row) => (
@@ -1591,7 +1601,7 @@ export function PetroTwinWorkspace() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100/80 font-mono text-[11px] tabular-nums dark:divide-white/[0.06]">
-                            {historyData.continuous_forecasts.slice(0, 30).map((row) => (
+                            {[...resolvedForecastHistory].reverse().slice(0, 30).map((row) => (
                               <tr
                                 key={row.forecast_id}
                                 className="transition-colors hover:bg-white/50 dark:hover:bg-white/[0.04]"

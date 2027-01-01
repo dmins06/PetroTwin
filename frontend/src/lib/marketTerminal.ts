@@ -112,6 +112,82 @@ export function computeMarketMetricSnapshot(params: {
 }
 
 /**
+ * Resolve each persisted forecast row against official actuals so that 1-step
+ * forecasts issued before an extraordinary off-cycle adjustment (e.g. Jan 1 00:00
+ * statutory tax change) display the intervening actual period, actual price, and
+ * reconciled status instead of staying stuck as PENDING_ACTUAL on the later Thursday.
+ */
+export function resolveLoggedForecastRows(
+  forecasts: LoggedForecastRow[],
+  official: OfficialPricePoint[]
+): LoggedForecastRow[] {
+  const actualsByProduct = new Map<
+    string,
+    Array<{ tsMs: number; effectiveAtLocal: string; price: number }>
+  >();
+
+  for (const pt of official) {
+    if (!Number.isFinite(pt.price_value)) continue;
+    const tsMs = Date.parse(pt.effective_at_local);
+    if (!Number.isFinite(tsMs)) continue;
+    const bucket = actualsByProduct.get(pt.product_id) ?? [];
+    bucket.push({ tsMs, effectiveAtLocal: pt.effective_at_local, price: pt.price_value });
+    actualsByProduct.set(pt.product_id, bucket);
+  }
+  for (const bucket of actualsByProduct.values()) {
+    bucket.sort((a, b) => a.tsMs - b.tsMs);
+  }
+
+  return forecasts.map((row) => {
+    let effectiveTarget = row.actual_effective_at_local || row.target_effective_at_local;
+    let matchedActual: number | null =
+      row.actual_price !== null && Number.isFinite(row.actual_price) ? row.actual_price : null;
+    let resolvedStatus = row.status;
+
+    if (!row.actual_effective_at_local && (row.horizon ?? 1) === 1 && row.latest_domestic_effective_at_local) {
+      const baseMs = Date.parse(row.latest_domestic_effective_at_local);
+      const targetMs = Date.parse(row.target_effective_at_local);
+      if (Number.isFinite(baseMs) && Number.isFinite(targetMs) && baseMs < targetMs) {
+        const productActuals = actualsByProduct.get(row.product_id) ?? [];
+        const intervening = productActuals.find((a) => a.tsMs > baseMs && a.tsMs < targetMs);
+        if (intervening) {
+          effectiveTarget = intervening.effectiveAtLocal;
+          if (matchedActual === null) {
+            matchedActual = intervening.price;
+          }
+          if (resolvedStatus === "pending_actual") {
+            resolvedStatus = "reconciled";
+          }
+        }
+      }
+    }
+
+    if (
+      effectiveTarget === row.target_effective_at_local &&
+      matchedActual === row.actual_price &&
+      resolvedStatus === row.status
+    ) {
+      return row;
+    }
+
+    const absError =
+      matchedActual !== null && Number.isFinite(row.scenario_no_bog)
+        ? Math.abs(row.scenario_no_bog - matchedActual)
+        : row.abs_error;
+
+    return {
+      ...row,
+      target_effective_at_local: effectiveTarget,
+      actual_effective_at_local:
+        row.actual_effective_at_local ?? (matchedActual !== null ? effectiveTarget : null),
+      actual_price: matchedActual,
+      abs_error: absError,
+      status: resolvedStatus,
+    };
+  });
+}
+
+/**
  * Build newest-first forecast history rows for a specific product_id,
  * matching actual official prices when available and computing signed error.
  */
@@ -122,54 +198,33 @@ export function buildMarketForecastTableRows(params: {
 }): MarketForecastTableRow[] {
   const { forecasts, official, productId } = params;
 
-  const sortedProductActuals = official
-    .filter((pt) => pt.product_id === productId && Number.isFinite(pt.price_value))
-    .map((pt) => ({
-      tsMs: Date.parse(pt.effective_at_local),
-      effectiveAtLocal: pt.effective_at_local,
-      price: pt.price_value,
-    }))
-    .filter((pt) => Number.isFinite(pt.tsMs))
-    .sort((a, b) => a.tsMs - b.tsMs);
-
   const actualByDay = new Map<string, number>();
-  for (const pt of sortedProductActuals) {
-    const key = normalizeDateKey(pt.effectiveAtLocal);
+  for (const pt of official) {
+    if (pt.product_id !== productId || !Number.isFinite(pt.price_value)) continue;
+    const key = normalizeDateKey(pt.effective_at_local);
     if (key) {
-      actualByDay.set(key, pt.price);
+      actualByDay.set(key, pt.price_value);
     }
   }
 
-  return forecasts
-    .filter((row) => row.product_id === productId && Number.isFinite(row.scenario_no_bog))
+  const productForecasts = forecasts.filter(
+    (row) => row.product_id === productId && Number.isFinite(row.scenario_no_bog)
+  );
+  const resolved = resolveLoggedForecastRows(productForecasts, official);
+
+  return resolved
     .map((row) => {
-      let effectiveTarget = row.actual_effective_at_local || row.target_effective_at_local;
       let matchedActual: number | null =
         row.actual_price !== null && Number.isFinite(row.actual_price) ? row.actual_price : null;
-
-      if (!row.actual_effective_at_local && (row.horizon ?? 1) === 1 && row.latest_domestic_effective_at_local) {
-        const baseMs = Date.parse(row.latest_domestic_effective_at_local);
-        const targetMs = Date.parse(row.target_effective_at_local);
-        if (Number.isFinite(baseMs) && Number.isFinite(targetMs) && baseMs < targetMs) {
-          const intervening = sortedProductActuals.find((a) => a.tsMs > baseMs && a.tsMs < targetMs);
-          if (intervening) {
-            effectiveTarget = intervening.effectiveAtLocal;
-            if (matchedActual === null) {
-              matchedActual = intervening.price;
-            }
-          }
-        }
-      }
-
       if (matchedActual === null) {
-        const targetKey = normalizeDateKey(effectiveTarget);
+        const targetKey = normalizeDateKey(row.target_effective_at_local);
         matchedActual = targetKey ? (actualByDay.get(targetKey) ?? null) : null;
       }
 
       const errorValue = matchedActual !== null ? row.scenario_no_bog - matchedActual : null;
       return {
         forecastId: row.forecast_id,
-        targetEffectiveAtLocal: effectiveTarget,
+        targetEffectiveAtLocal: row.target_effective_at_local,
         forecastedAtUtc: row.forecasted_at_utc,
         actualPrice: matchedActual,
         predictedPrice: row.scenario_no_bog,
