@@ -409,7 +409,7 @@ Never put real secrets in source code, README examples, or committed environment
 - [MLOps Workflow](docs/T40_MLOps_Workflow.md)
 - [Forecast Monitoring](docs/T41_Forecast_Monitoring.md)
 - [API Specification](docs/T43_API_Specification.md)
-- [Contributors](CONTRIBUTORS.md)
+- [Contributing & Team Roles](CONTRIBUTING.md)
 
 ## Disclaimer
 
