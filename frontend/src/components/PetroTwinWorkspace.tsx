@@ -25,6 +25,14 @@ import {
   TARGET_PRODUCTS,
 } from "@/lib/format";
 import { getProductLabel, UI_TEXT, type Locale, type ThemeMode } from "@/lib/i18n";
+import {
+  getDefaultThemeState,
+  isTetSeason,
+  resolveInitialThemeState,
+  THEME_STORAGE_KEYS,
+  THEME_TOKENS,
+  type SeasonalTheme,
+} from "@/lib/theme";
 import { resolveLoggedForecastRows } from "@/lib/marketTerminal";
 import type {
   ForecastHistoryResponse,
@@ -59,6 +67,9 @@ import {
   FallbackBanner,
   LoadingPanel,
 } from "./StatePanels";
+import { TetAmbientPetals } from "./tet/TetAmbientPetals";
+import { TetHeroBanner } from "./tet/TetHeroBanner";
+import { WorkspaceFooter } from "./tet/WorkspaceFooter";
 import { NAV_ITEMS, type SectionId, TradingSidebar } from "./TradingSidebar";
 
 function loggedRowToForecastItem(row: LoggedForecastRow): ProductForecastItem {
@@ -108,8 +119,10 @@ function loggedRowToForecastItem(row: LoggedForecastRow): ProductForecastItem {
 }
 
 export function PetroTwinWorkspace() {
+  const initialThemeDefaults = useMemo(() => getDefaultThemeState(), []);
   const [locale, setLocale] = useState<Locale>("vi");
-  const [theme, setTheme] = useState<ThemeMode>("dark");
+  const [theme, setTheme] = useState<ThemeMode>(initialThemeDefaults.mode);
+  const [season, setSeason] = useState<SeasonalTheme>(initialThemeDefaults.season);
   const [section, setSection] = useState<SectionId>("overview");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
@@ -125,14 +138,21 @@ export function PetroTwinWorkspace() {
 
   const t = UI_TEXT[locale];
   const numberLocale = locale === "en" ? "en-US" : "vi-VN";
+  const tet = isTetSeason(season);
+  const themeTokens = THEME_TOKENS[season][theme];
 
   useEffect(() => {
     setGlassTempo("quick");
     try {
       const savedLocale = window.localStorage.getItem("petrotwin_locale");
       if (savedLocale === "vi" || savedLocale === "en") setLocale(savedLocale);
-      const savedTheme = window.localStorage.getItem("petrotwin_theme");
-      if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+      const resolved = resolveInitialThemeState({
+        search: window.location.search,
+        storedMode: window.localStorage.getItem(THEME_STORAGE_KEYS.mode),
+        storedSeason: window.localStorage.getItem(THEME_STORAGE_KEYS.season),
+      });
+      setTheme(resolved.mode);
+      setSeason(resolved.season);
     } catch {
       // Ignore storage access errors in restricted environments
     }
@@ -143,11 +163,20 @@ export function PetroTwinWorkspace() {
     document.documentElement.classList.toggle("dark", isDark);
     document.documentElement.dataset.theme = theme;
     try {
-      window.localStorage.setItem("petrotwin_theme", theme);
+      window.localStorage.setItem(THEME_STORAGE_KEYS.mode, theme);
     } catch {
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.season = season;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEYS.season, season);
+    } catch {
+      // ignore
+    }
+  }, [season]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -490,7 +519,15 @@ export function PetroTwinWorkspace() {
       : t.nav.overview;
 
   return (
-    <div className="liquid-backdrop min-h-screen w-full overflow-x-clip text-slate-900 transition-colors dark:text-[#EAECEF] lg:flex">
+    <div
+      className={`liquid-backdrop min-h-screen w-full overflow-x-clip transition-colors lg:flex ${
+        tet
+          ? "text-[#3A221F] dark:text-[#F7EFE8]"
+          : "text-slate-900 dark:text-[#EAECEF]"
+      }`}
+    >
+      {tet && <TetAmbientPetals />}
+
       <TradingSidebar
         section={section}
         onSelect={setSection}
@@ -498,13 +535,14 @@ export function PetroTwinWorkspace() {
         readyStatus={readyInfo?.status}
         packageId={health?.package_id ? formatPackageDisplayName(health.package_id) : null}
         locale={locale}
+        season={season}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         mobileOpen={mobileDrawerOpen}
         onCloseMobile={() => setMobileDrawerOpen(false)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-20 flex min-w-0 flex-1 flex-col">
         {/* Frosted Sticky Header Bar with WebGL2 Liquid Glass Controls */}
         <header className="glass-panel sticky top-0 z-30 rounded-none border-x-0 border-t-0">
           <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 lg:px-6">
@@ -514,7 +552,11 @@ export function PetroTwinWorkspace() {
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
                 aria-label={locale === "en" ? "Open navigation menu" : "Mở menu điều hướng"}
-                className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 dark:border-[#1E232D] dark:bg-[#101319] dark:text-[#EAECEF] dark:hover:bg-[#161A22] lg:hidden"
+                className={`inline-flex items-center justify-center rounded-lg border p-2 focus-visible:outline-2 focus-visible:outline-offset-1 lg:hidden ${
+                  tet
+                    ? "border-[#4A0D18]/15 bg-[#FFF8F1] text-[#3A221F] hover:bg-[#F2E8DE] dark:border-[#C9A45C]/25 dark:bg-[#4A0D18] dark:text-[#F7EFE8] dark:hover:bg-[#5A1821]"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-sky-500 dark:border-[#1E232D] dark:bg-[#101319] dark:text-[#EAECEF] dark:hover:bg-[#161A22]"
+                }`}
               >
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
                   <path
@@ -536,10 +578,22 @@ export function PetroTwinWorkspace() {
                 />
               </div>
               <div>
-                <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white sm:text-lg">
+                <h1
+                  className={`text-base font-semibold tracking-tight sm:text-lg ${
+                    tet
+                      ? "text-[#3A221F] dark:text-[#F7EFE8]"
+                      : "text-slate-900 dark:text-white"
+                  }`}
+                >
                   {currentNavLabel}
                 </h1>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500 dark:text-[#848E9C]">
+                <div
+                  className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs ${
+                    tet
+                      ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                      : "text-slate-500 dark:text-[#848E9C]"
+                  }`}
+                >
                   <span className="inline-flex items-center gap-1.5">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
@@ -552,14 +606,26 @@ export function PetroTwinWorkspace() {
                         : `${t.errorPrefix} ${readyInfo.status}`
                       : t.apiConnecting}
                   </span>
-                  <span className="text-slate-300 dark:text-[#2B3139]">·</span>
-                  <span className="font-medium text-slate-700 dark:text-[#EAECEF]">
+                  <span className="opacity-40">·</span>
+                  <span
+                    className={`font-medium ${
+                      tet
+                        ? "text-[#3A221F] dark:text-[#F7EFE8]"
+                        : "text-slate-700 dark:text-[#EAECEF]"
+                    }`}
+                  >
                     {getProductLabel(selectedProduct, locale)}
                   </span>
                   {activeForecast && (
                     <>
-                      <span className="hidden text-slate-300 dark:text-[#2B3139] md:inline">·</span>
-                      <span className="hidden font-mono font-semibold tabular-nums text-sky-700 dark:text-[#60A5FA] md:inline">
+                      <span className="hidden opacity-40 md:inline">·</span>
+                      <span
+                        className={`hidden font-mono font-semibold tabular-nums md:inline ${
+                          tet
+                            ? "text-[#821F2D] dark:text-[#F5C542]"
+                            : "text-sky-700 dark:text-[#60A5FA]"
+                        }`}
+                      >
                         {formatVnd(
                           activeForecast.scenario_no_bog.predicted_price,
                           activeForecast.unit_code
@@ -567,14 +633,14 @@ export function PetroTwinWorkspace() {
                       </span>
                     </>
                   )}
-                  <span className="hidden text-slate-300 dark:text-[#2B3139] lg:inline">·</span>
-                  <span className="hidden font-mono text-[11px] text-slate-500 dark:text-[#848E9C] lg:inline">
+                  <span className="hidden opacity-40 lg:inline">·</span>
+                  <span className="hidden font-mono text-[11px] opacity-85 lg:inline">
                     {activeForecast?.scenario_no_bog.model_version ??
                       (health?.primary_model_version ?? "SARIMAX")}
                   </span>
                   {lastUpdated && (
                     <>
-                      <span className="hidden text-slate-300 dark:text-[#2B3139] xl:inline">·</span>
+                      <span className="hidden opacity-40 xl:inline">·</span>
                       <span className="hidden font-mono tabular-nums xl:inline">
                         {t.updatedAt} {formatShortTime(lastUpdated)} UTC
                       </span>
@@ -584,7 +650,7 @@ export function PetroTwinWorkspace() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Liquid Glass Fuel Product Dropdown (morphing WebGL2 glass popup) */}
               <GlassSelect
                 label={<span className="sr-only">{t.selectProductAria}</span>}
@@ -596,14 +662,43 @@ export function PetroTwinWorkspace() {
                   value: pid,
                   label: getProductLabel(pid, locale),
                 }))}
-                className="!w-56 !gap-0 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
+                className="!w-52 !gap-0 sm:!w-56 [&>button]:!h-9 [&>button]:!pl-3.5 [&>button]:!pr-3 [&>button]:!text-xs"
               />
 
               {/* SARIMAX-only active forecasting engine indicator (PetroTwin V2) */}
-              <span className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/60 px-3 font-mono text-xs font-medium text-slate-700 backdrop-blur-md dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-[#EAECEF]">
-                <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+              <span
+                className={`hidden h-9 items-center gap-1.5 rounded-xl border px-3 font-mono text-xs font-medium backdrop-blur-md xl:inline-flex ${
+                  tet
+                    ? "border-[#4A0D18]/12 bg-[#FFF8F1]/80 text-[#3A221F] dark:border-[#C9A45C]/25 dark:bg-[#5A1821]/65 dark:text-[#F7EFE8]"
+                    : "border-slate-200/80 bg-white/60 text-slate-700 dark:border-white/[0.1] dark:bg-white/[0.06] dark:text-[#EAECEF]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    tet ? "bg-[#C9A45C] dark:bg-[#F5C542]" : "bg-sky-500"
+                  }`}
+                />
                 {t.modelPrimary}
               </span>
+
+              {/* Seasonal Edition Switcher (Default | Tet 2027) */}
+              <div className="overflow-visible">
+                <GlassTabs
+                  aria-label={t.switchSeasonAria}
+                  size="sm"
+                  value={season}
+                  onValueChange={(val) => setSeason(val)}
+                  highlightClassName={
+                    tet
+                      ? "bg-[#821F2D]/15 dark:bg-[#C9A45C]/25"
+                      : "bg-white/90 dark:bg-sky-500/25"
+                  }
+                  options={[
+                    { value: "default" as SeasonalTheme, label: t.seasonDefault },
+                    { value: "tet-2027" as SeasonalTheme, label: t.seasonTet },
+                  ]}
+                />
+              </div>
 
               {/* Liquid Glass Language Switcher (VI | EN) — overflow-visible per skill rule */}
               <div className="overflow-visible">
@@ -620,13 +715,19 @@ export function PetroTwinWorkspace() {
               </div>
 
               {/* Liquid Glass Dark / Light Lens Switch (concrete hex color) */}
-              <div className="flex items-center gap-1.5 rounded-full bg-white/45 px-2.5 py-1 dark:bg-white/[0.06]">
+              <div
+                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 ${
+                  tet
+                    ? "bg-[#FFF8F1]/70 dark:bg-[#5A1821]/65"
+                    : "bg-white/45 dark:bg-white/[0.06]"
+                }`}
+              >
                 <Switch
                   checked={theme === "dark"}
                   onChange={(checked) => setTheme(checked ? "dark" : "light")}
                   label={theme === "dark" ? t.themeDark : t.themeLight}
                   labelSide="left"
-                  color="#0284c7"
+                  color={themeTokens.accent}
                   size="sm"
                   theme={theme}
                 />
@@ -636,7 +737,11 @@ export function PetroTwinWorkspace() {
               <GlassActionButton
                 material="tinted"
                 size="sm"
-                className="bg-sky-600 text-white"
+                className={
+                  tet
+                    ? "bg-[#821F2D] text-[#FFF8F1] dark:bg-[#C9A45C] dark:text-[#2A0D12]"
+                    : "bg-sky-600 text-white"
+                }
                 pendingLabel={t.running}
                 successLabel={locale === "en" ? "Updated" : "Đã cập nhật"}
                 errorLabel={locale === "en" ? "Retry" : "Thử lại"}
@@ -650,6 +755,7 @@ export function PetroTwinWorkspace() {
               </GlassActionButton>
             </div>
           </div>
+          {tet && <div aria-hidden="true" className="tet-gold-hairline h-[1.5px] w-full" />}
         </header>
 
         <main className="w-full flex-1 space-y-5 px-4 py-4 lg:px-6 lg:py-5">
@@ -670,6 +776,26 @@ export function PetroTwinWorkspace() {
               {/* OVERVIEW — Operational Trading Terminal Layout */}
               {section === "overview" && (
                 <section className="space-y-4">
+                  {/* Editorial Seasonal Hero Banner (Tet 2027 only) */}
+                  {tet && (
+                    <TetHeroBanner
+                      locale={locale}
+                      activeProductLabel={getProductLabel(selectedProduct, locale)}
+                      forecastPriceLabel={
+                        activeForecast
+                          ? formatVnd(
+                              activeForecast.scenario_no_bog.predicted_price,
+                              activeForecast.unit_code
+                            )
+                          : null
+                      }
+                      modelVersion={
+                        activeForecast?.scenario_no_bog.model_version ??
+                        (health?.primary_model_version ?? "SARIMAX")
+                      }
+                    />
+                  )}
+
                   {/* Product Selector Ticker Strip (lightweight CSS frosted panels) */}
                   <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                     {targetProductsMeta.map((p) => {
@@ -681,23 +807,49 @@ export function PetroTwinWorkspace() {
                           type="button"
                           onClick={() => setSelectedProduct(p.product_id)}
                           aria-pressed={isActive}
-                          className={`glass-panel rounded-2xl px-4 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 ${
+                          className={`glass-panel rounded-2xl px-4 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 ${
                             isActive
-                              ? "ring-2 ring-sky-500/80 dark:ring-sky-400/70"
+                              ? tet
+                                ? "ring-2 ring-[#821F2D]/80 dark:ring-[#F5C542]/75"
+                                : "ring-2 ring-sky-500/80 dark:ring-sky-400/70"
                               : "hover:scale-[1.01]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-xs font-medium text-slate-600 dark:text-[#848E9C]">
+                            <span
+                              className={`truncate text-xs font-medium ${
+                                tet
+                                  ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                                  : "text-slate-600 dark:text-[#848E9C]"
+                              }`}
+                            >
                               {getProductLabel(p.product_id, locale)}
                             </span>
                             {isActive && (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-sky-500 dark:bg-sky-400" />
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  tet
+                                    ? "bg-[#821F2D] dark:bg-[#F5C542]"
+                                    : "bg-sky-500 dark:bg-sky-400"
+                                }`}
+                              />
                             )}
                           </div>
-                          <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
+                          <div
+                            className={`mt-1 font-mono text-base font-semibold tabular-nums ${
+                              tet
+                                ? "text-[#3A221F] dark:text-[#F7EFE8]"
+                                : "text-slate-900 dark:text-white"
+                            }`}
+                          >
                             {formatVnd(p.latest_price, "")}
-                            <span className="ml-1 text-[11px] font-normal text-slate-500 dark:text-[#848E9C]">
+                            <span
+                              className={`ml-1 text-[11px] font-normal ${
+                                tet
+                                  ? "text-[#84655D] dark:text-[#C2AFA6]"
+                                  : "text-slate-500 dark:text-[#848E9C]"
+                              }`}
+                            >
                               {p.unit_code}
                             </span>
                           </div>
@@ -709,23 +861,47 @@ export function PetroTwinWorkspace() {
                   {/* Top Metric Strip: Actual, Latest Forecast, Delta, Target Effective Date */}
                   <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
                     <div className="glass-panel rounded-2xl px-4 py-3">
-                      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`text-[11px] font-medium uppercase tracking-wide ${
+                          tet
+                            ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {t.latestActual}
                       </div>
-                      <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-emerald-700 dark:text-[#00C087]">
+                      <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-emerald-700 dark:text-[#34D399]">
                         {formatVnd(selectedProductMeta?.latest_price, selectedUnit)}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`mt-0.5 font-mono text-[11px] tabular-nums ${
+                          tet
+                            ? "text-[#84655D] dark:text-[#C2AFA6]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {t.effectiveLabel}:{" "}
                         {formatShortTime(selectedProductMeta?.latest_effective_at_local).slice(0, 10)}
                       </div>
                     </div>
 
                     <div className="glass-panel rounded-2xl px-4 py-3">
-                      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`text-[11px] font-medium uppercase tracking-wide ${
+                          tet
+                            ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {t.latestForecast}
                       </div>
-                      <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-sky-700 dark:text-[#38BDF8]">
+                      <div
+                        className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
+                          tet
+                            ? "text-[#821F2D] dark:text-[#F5C542]"
+                            : "text-sky-700 dark:text-[#38BDF8]"
+                        }`}
+                      >
                         {activeForecast
                           ? formatVnd(
                               activeForecast.scenario_no_bog.predicted_price,
@@ -733,31 +909,53 @@ export function PetroTwinWorkspace() {
                             )
                           : t.noData}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`mt-0.5 font-mono text-[11px] ${
+                          tet
+                            ? "text-[#84655D] dark:text-[#C2AFA6]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {activeForecast?.scenario_no_bog.model_version ?? "—"}
                       </div>
                     </div>
 
                     <div className="glass-panel rounded-2xl px-4 py-3">
-                      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`text-[11px] font-medium uppercase tracking-wide ${
+                          tet
+                            ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {t.chart.comparisonBadge}
                       </div>
                       <div
                         className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
                           forecastDeltaNoBog === null
-                            ? "text-slate-500 dark:text-[#848E9C]"
+                            ? tet
+                              ? "text-[#84655D] dark:text-[#C2AFA6]"
+                              : "text-slate-500 dark:text-[#848E9C]"
                             : forecastDeltaNoBog > 0
-                              ? "text-emerald-700 dark:text-[#00C087]"
+                              ? "text-emerald-700 dark:text-[#34D399]"
                               : forecastDeltaNoBog < 0
-                                ? "text-red-600 dark:text-[#F6465D]"
-                                : "text-slate-700 dark:text-[#EAECEF]"
+                                ? "text-red-600 dark:text-[#F87171]"
+                                : tet
+                                  ? "text-[#3A221F] dark:text-[#F7EFE8]"
+                                  : "text-slate-700 dark:text-[#EAECEF]"
                         }`}
                       >
                         {forecastDeltaNoBog !== null
                           ? formatDelta(forecastDeltaNoBog, selectedUnit)
                           : "—"}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`mt-0.5 text-[11px] ${
+                          tet
+                            ? "text-[#84655D] dark:text-[#C2AFA6]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {forecastDeltaNoBog === null
                           ? t.noData
                           : forecastDeltaNoBog > 0
@@ -769,15 +967,33 @@ export function PetroTwinWorkspace() {
                     </div>
 
                     <div className="glass-panel rounded-2xl px-4 py-3">
-                      <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`text-[11px] font-medium uppercase tracking-wide ${
+                          tet
+                            ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {t.targetPeriod}
                       </div>
-                      <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
+                      <div
+                        className={`mt-1 font-mono text-base font-semibold tabular-nums ${
+                          tet
+                            ? "text-[#3A221F] dark:text-[#F7EFE8]"
+                            : "text-slate-900 dark:text-white"
+                        }`}
+                      >
                         {activeForecast
                           ? formatShortTime(activeForecast.target_effective_at_local).slice(0, 16)
                           : "—"}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-[#848E9C]">
+                      <div
+                        className={`mt-0.5 font-mono text-[11px] ${
+                          tet
+                            ? "text-[#84655D] dark:text-[#C2AFA6]"
+                            : "text-slate-500 dark:text-[#848E9C]"
+                        }`}
+                      >
                         {t.packageLabel}: {formatPackageDisplayName(health?.package_id)}
                       </div>
                     </div>
@@ -796,6 +1012,7 @@ export function PetroTwinWorkspace() {
                         productLabel={getProductLabel(selectedProduct, locale)}
                         locale={locale}
                         theme={theme}
+                        season={season}
                       />
                     </div>
 
@@ -805,13 +1022,25 @@ export function PetroTwinWorkspace() {
                     >
                       {/* Focal WebGL2 Refracting GlassCard (1 per viewport per performance budget) */}
                       <GlassCard
+                        key={`${theme}-${season}`}
                         material="clear"
-                        tint={theme === "dark" ? 0.62 : 0.8}
+                        tint={theme === "dark" ? (tet ? 0.78 : 0.62) : tet ? 0.88 : 0.84}
                         blur={4}
+                        optics={{
+                          tintColor: themeTokens.glassTintColor,
+                          borderColor: themeTokens.glassBorderColor,
+                          borderAlpha: themeTokens.glassBorderAlpha,
+                        }}
                         className="rounded-3xl p-5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                          <h3
+                            className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                              tet
+                                ? "text-[#821F2D] dark:text-[#F5C542]"
+                                : "text-sky-700 dark:text-sky-300"
+                            }`}
+                          >
                             <Sparkles className="size-3.5" />
                             <span>
                               {locale === "en"
@@ -919,7 +1148,7 @@ export function PetroTwinWorkspace() {
                             min={-15}
                             max={15}
                             step={1}
-                            color="#0284c7"
+                            color={themeTokens.accent}
                             size="sm"
                             showValue
                           />
@@ -936,7 +1165,7 @@ export function PetroTwinWorkspace() {
                             min={-1000}
                             max={1000}
                             step={100}
-                            color="#10b981"
+                            color={themeTokens.accentSecondary}
                             size="sm"
                             showValue
                           />
@@ -959,7 +1188,11 @@ export function PetroTwinWorkspace() {
                             <GlassButton
                               material="tinted"
                               size="sm"
-                              className="flex-1 bg-sky-600 text-white"
+                              className={
+                                tet
+                                  ? "flex-1 bg-[#821F2D] text-[#FFF8F1] dark:bg-[#C9A45C] dark:text-[#2A0D12]"
+                                  : "flex-1 bg-sky-600 text-white"
+                              }
                               onClick={() => void runLiveForecast()}
                             >
                               {forecasting ? t.running : t.runForecast}
@@ -1254,7 +1487,11 @@ export function PetroTwinWorkspace() {
                             type="button"
                             disabled={forecasting}
                             onClick={() => void runLiveForecast()}
-                            className="flex-1 rounded-full bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:opacity-50"
+                            className={`flex-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                              tet
+                                ? "bg-[#821F2D] text-[#FFF8F1] hover:bg-[#6A1724] dark:bg-[#C9A45C] dark:text-[#2A0D12] dark:hover:bg-[#F5C542]"
+                                : "bg-sky-600 text-white hover:bg-sky-700"
+                            }`}
                           >
                             {forecasting ? t.running : t.runForecast}
                           </button>
@@ -1284,6 +1521,7 @@ export function PetroTwinWorkspace() {
                     unitCode={selectedUnit}
                     locale={locale}
                     theme={theme}
+                    season={season}
                   />
                   <TaxIntelligenceSection
                     mode="market"
@@ -1414,7 +1652,7 @@ export function PetroTwinWorkspace() {
                           checked={persistToLog}
                           onChange={(checked) => setPersistToLog(checked)}
                           label={t.persistLog}
-                          color="#0284c7"
+                          color={themeTokens.accent}
                           size="sm"
                           theme={theme}
                         />
@@ -1437,7 +1675,11 @@ export function PetroTwinWorkspace() {
                         <GlassActionButton
                           material="tinted"
                           size="sm"
-                          className="flex-1 bg-sky-600 text-white"
+                          className={
+                            tet
+                              ? "flex-1 bg-[#821F2D] text-[#FFF8F1] dark:bg-[#C9A45C] dark:text-[#2A0D12]"
+                              : "flex-1 bg-sky-600 text-white"
+                          }
                           pendingLabel={t.running}
                           successLabel={locale === "en" ? "Updated" : "Đã cập nhật"}
                           errorLabel={locale === "en" ? "Retry" : "Thử lại"}
@@ -1566,6 +1808,7 @@ export function PetroTwinWorkspace() {
                     productLabel={getProductLabel(selectedProduct, locale)}
                     locale={locale}
                     theme={theme}
+                    season={season}
                   />
                   <div className="glass-panel rounded-2xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-white/[0.08]">
@@ -1806,6 +2049,16 @@ export function PetroTwinWorkspace() {
               )}
             </>
           )}
+
+          <WorkspaceFooter
+            locale={locale}
+            season={season}
+            packageName={formatPackageDisplayName(health?.package_id)}
+            modelVersion={
+              activeForecast?.scenario_no_bog.model_version ??
+              (health?.primary_model_version ?? "SARIMAX")
+            }
+          />
         </main>
       </div>
     </div>
