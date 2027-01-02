@@ -18,6 +18,7 @@ import {
   zoomViewport,
 } from "@/lib/chartViewport";
 import { UI_TEXT, type Locale, type ThemeMode } from "@/lib/i18n";
+import { THEME_TOKENS, type SeasonalTheme } from "@/lib/theme";
 import type { LoggedForecastRow, OfficialPricePoint, ProductForecastItem } from "@/lib/types";
 import { EmptyPanel } from "./StatePanels";
 
@@ -31,6 +32,7 @@ interface PriceChartProps {
   productLabel: string;
   locale?: Locale;
   theme?: ThemeMode;
+  season?: SeasonalTheme;
   tall?: boolean;
   loadingMore?: boolean;
 }
@@ -45,11 +47,13 @@ export function PriceChart({
   productLabel,
   locale = "vi",
   theme = "dark",
+  season = "default",
   tall = false,
   loadingMore = false,
 }: PriceChartProps) {
   const t = UI_TEXT[locale];
   const isDark = theme === "dark";
+  const tokens = THEME_TOKENS[season][theme];
   const numberLocale = locale === "en" ? "en-US" : "vi-VN";
 
   const [preset, setPreset] = useState<TimeRangePreset>("ALL");
@@ -73,17 +77,17 @@ export function PriceChart({
   > = {
     actual: {
       label: t.chart.actualSeries,
-      color: isDark ? "#00C087" : "#059669",
+      color: tokens.chartActual,
       strokeWidth: 2.4,
     },
     forecast: {
       label: t.chart.forecastHistorySeries,
-      color: isDark ? "#3B82F6" : "#0284C7",
+      color: tokens.chartForecast,
       dashArray: "7 4",
       strokeWidth: 2.4,
     },
   };
-  const latestMarkerColor = isDark ? "#60A5FA" : "#0369A1";
+  const latestMarkerColor = tokens.chartLatestMarker;
 
   // Always build the full continuous series so horizontal pan & zoom can explore ALL history
   const chartData = useMemo(
@@ -175,10 +179,10 @@ export function PriceChart({
   const latestActualPt = chartData.actual.points[chartData.actual.points.length - 1] ?? null;
   const latestForecastPt = chartData.forecast.points[chartData.forecast.points.length - 1] ?? null;
 
-  const gridStroke = isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.08)";
-  const axisTextFill = isDark ? "#848E9C" : "#475569";
-  const forecastZoneFill = isDark ? "rgba(59,130,246,0.07)" : "rgba(2,132,199,0.06)";
-  const sepStroke = isDark ? "rgba(255,255,255,0.22)" : "rgba(15,23,42,0.2)";
+  const gridStroke = tokens.chartGrid;
+  const axisTextFill = tokens.chartAxisText;
+  const forecastZoneFill = tokens.chartForecastZone;
+  const sepStroke = tokens.chartSeparator;
 
   const getPlotMetrics = (clientX: number) => {
     const rect = svgRef.current?.getBoundingClientRect();

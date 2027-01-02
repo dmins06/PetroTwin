@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 230" fill="none" role="img" aria-label="Bao lì xì Tết 2027">
+  <defs>
+    <linearGradient id="lixi-paper" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#9A2434"/>
+      <stop offset="48%" stop-color="#7B1927"/>
+      <stop offset="100%" stop-color="#530E19"/>
+    </linearGradient>
+    <linearGradient id="lixi-flap" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A82A3B"/>
+      <stop offset="100%" stop-color="#6A1421"/>
+    </linearGradient>
+    <linearGradient id="lixi-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7DC91"/>
+      <stop offset="50%" stop-color="#C9A45C"/>
+      <stop offset="100%" stop-color="#9C7838"/>
+    </linearGradient>
+    <filter id="lixi-shadow" x="-15%" y="-10%" width="130%" height="128%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#1E070B" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#lixi-shadow)">
+    <!-- Back slightly tilted envelope for editorial depth -->
+    <g transform="translate(18 14) rotate(-6 70 100)" opacity="0.88">
+      <rect x="20" y="18" width="106" height="176" rx="12" fill="#5F121E" stroke="url(#lixi-gold)" stroke-width="1.2" stroke-opacity="0.55"/>
+      <rect x="28" y="26" width="90" height="160" rx="8" fill="none" stroke="url(#lixi-gold)" stroke-width="0.7" stroke-opacity="0.4"/>
+    </g>
+
+    <!-- Primary luxury red envelope -->
+    <g transform="translate(26 16) rotate(4 66 96)">
+      <rect x="16" y="14" width="112" height="184" rx="13" fill="url(#lixi-paper)" stroke="url(#lixi-gold)" stroke-width="1.4" stroke-opacity="0.75"/>
+
+      <!-- Fine gold inner editorial frame -->
+      <rect x="24" y="22" width="96" height="168" rx="8" fill="none" stroke="url(#lixi-gold)" stroke-width="0.85" stroke-opacity="0.55"/>
+
+      <!-- Subtle Vietnamese cloud corner ornaments -->
+      <path d="M24 40 H36 V28" stroke="url(#lixi-gold)" stroke-width="1.1" stroke-opacity="0.65" fill="none"/>
+      <path d="M120 40 H108 V28" stroke="url(#lixi-gold)" stroke-width="1.1" stroke-opacity="0.65" fill="none"/>
+      <path d="M24 172 H36 V184" stroke="url(#lixi-gold)" stroke-width="1.1" stroke-opacity="0.65" fill="none"/>
+      <path d="M120 172 H108 V184" stroke="url(#lixi-gold)" stroke-width="1.1" stroke-opacity="0.65" fill="none"/>
+
+      <!-- Curved envelope flap -->
+      <path d="M16 27 C16 20, 22 14, 29 14 H115 C122 14, 128 20, 128 27 V52 C108 76, 36 76, 16 52 Z"
+            fill="url(#lixi-flap)"/>
+      <path d="M17 52 C38 76, 106 76, 127 52" stroke="url(#lixi-gold)" stroke-width="1.4" fill="none"/>
+
+      <!-- Central gold foil seal medallion -->
+      <circle cx="72" cy="70" r="19" fill="#63121F" stroke="url(#lixi-gold)" stroke-width="1.6"/>
+      <circle cx="72" cy="70" r="14.5" fill="none" stroke="url(#lixi-gold)" stroke-width="0.8" stroke-dasharray="2 2"/>
+
+      <!-- Minimal 5-petal mai emblem inside medallion -->
+      <g transform="translate(72 70)" fill="url(#lixi-gold)">
+        <ellipse cx="0" cy="-6.2" rx="3.1" ry="4.4"/>
+        <ellipse cx="5.9" cy="-1.9" rx="3.1" ry="4.4" transform="rotate(72 5.9 -1.9)"/>
+        <ellipse cx="3.6" cy="5.0" rx="3.1" ry="4.4" transform="rotate(144 3.6 5.0)"/>
+        <ellipse cx="-3.6" cy="5.0" rx="3.1" ry="4.4" transform="rotate(216 -3.6 5.0)"/>
+        <ellipse cx="-5.9" cy="-1.9" rx="3.1" ry="4.4" transform="rotate(288 -5.9 -1.9)"/>
+        <circle cx="0" cy="0" r="2.2" fill="#63121F"/>
+      </g>
+
+      <!-- Minimal gold vertical hairline & geometric year accent -->
+      <line x1="72" y1="102" x2="72" y2="150" stroke="url(#lixi-gold)" stroke-width="0.85" stroke-opacity="0.5"/>
+      <polygon points="72,155 76,160 72,165 68,160" fill="url(#lixi-gold)" opacity="0.8"/>
+      <text x="72" y="180" text-anchor="middle" fill="#F5D78E" font-family="Georgia, serif" font-size="9.5" letter-spacing="2.4" opacity="0.85">2027</text>
+    </g>
+  </g>
+</svg>

@@ -113,6 +113,17 @@ export const UI_TEXT = {
     loadingApi: "Đang tải dữ liệu từ PetroTwin API...",
     connectionErrorTitle: "Lỗi kết nối dữ liệu",
     retry: "Thử lại",
+    seasonDefault: "Mặc định",
+    seasonTet: "Tết 2027",
+    switchSeasonAria: "Chuyển giao diện Mặc định / Tết 2027",
+    tetHero: {
+      eyebrow: "Phiên bản Xuân Bính Ngọ — Đinh Mùi · Tết 2027",
+      title: "PetroTwin — Phiên bản Tết 2027",
+      subtitle: "Dự báo thị trường xăng dầu Việt Nam với sắc xuân tinh tế.",
+      engineBadge: "Động cơ SARIMAX V2 · Chính sách thuế thực tế",
+      footerNote:
+        "PetroTwin V2 · Nền tảng phân tích và dự báo giá xăng dầu Việt Nam. Phiên bản Tết 2027 giữ trọn chuẩn mực phân tích định lượng.",
+    },
   },
   en: {
     navTitle: "Main navigation",
@@ -196,5 +207,16 @@ export const UI_TEXT = {
     loadingApi: "Loading data from PetroTwin API...",
     connectionErrorTitle: "Data connection error",
     retry: "Retry",
+    seasonDefault: "Default",
+    seasonTet: "Tet 2027",
+    switchSeasonAria: "Switch theme between Default and Tet 2027",
+    tetHero: {
+      eyebrow: "Lunar New Year Seasonal Edition · 2027",
+      title: "PetroTwin — Tet Edition 2027",
+      subtitle: "Forecasting Vietnam’s fuel market with a festive seasonal touch.",
+      engineBadge: "SARIMAX V2 Engine · Verified Tax Intelligence",
+      footerNote:
+        "PetroTwin V2 · Institutional Vietnam fuel price intelligence & forecasting. Tet Edition 2027 preserves full analytical rigor.",
+    },
   },
 } as const;

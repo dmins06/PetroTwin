@@ -4,6 +4,7 @@ import Image from "next/image";
 import React, { useEffect } from "react";
 import { GlassTabs } from "@/components/liquid-glass";
 import { UI_TEXT, type Locale } from "@/lib/i18n";
+import { isTetSeason, type SeasonalTheme } from "@/lib/theme";
 
 export type SectionId =
   | "overview"
@@ -32,17 +33,30 @@ interface TradingSidebarProps {
   readyStatus?: number;
   packageId: string | null;
   locale: Locale;
+  season?: SeasonalTheme;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
 
-function NavIcon({ id, active }: { id: SectionId; active: boolean }) {
+function NavIcon({
+  id,
+  active,
+  tet = false,
+}: {
+  id: SectionId;
+  active: boolean;
+  tet?: boolean;
+}) {
   const cls = `h-[18px] w-[18px] shrink-0 transition-colors ${
     active
-      ? "text-sky-600 dark:text-[#60A5FA]"
-      : "text-slate-400 group-hover:text-slate-700 dark:text-[#848E9C] dark:group-hover:text-[#EAECEF]"
+      ? tet
+        ? "text-[#821F2D] dark:text-[#F5C542]"
+        : "text-sky-600 dark:text-[#60A5FA]"
+      : tet
+        ? "text-[#84655D] group-hover:text-[#3A221F] dark:text-[#DCCFC7]/75 dark:group-hover:text-[#F7EFE8]"
+        : "text-slate-400 group-hover:text-slate-700 dark:text-[#848E9C] dark:group-hover:text-[#EAECEF]"
   }`;
 
   switch (id) {
@@ -123,12 +137,14 @@ export function TradingSidebar({
   readyStatus,
   packageId,
   locale,
+  season = "default",
   collapsed = false,
   onToggleCollapse,
   mobileOpen = false,
   onCloseMobile,
 }: TradingSidebarProps) {
   const t = UI_TEXT[locale];
+  const tet = isTetSeason(season);
 
   useEffect(() => {
     if (!mobileOpen || !onCloseMobile) return;
@@ -153,14 +169,18 @@ export function TradingSidebar({
           size="lg"
           value={NAV_ITEMS.some((i) => i.id === section) ? section : "overview"}
           onValueChange={(next) => handleSelect(next)}
-          highlightClassName="bg-white/90 dark:bg-sky-500/25"
+          highlightClassName={
+            tet
+              ? "bg-[#FFFDF9]/95 dark:bg-[#821F2D]/55"
+              : "bg-white/90 dark:bg-sky-500/25"
+          }
           className={`w-full ${isCollapsed ? "[&_[role=radio]]:!px-0" : "[&_[role=radio]]:!justify-start [&_[role=radio]]:!px-3.5"}`}
           options={NAV_ITEMS.map((item) => {
             const active = section === item.id;
             const label = t.nav[item.key];
             return {
               value: item.id,
-              icon: <NavIcon id={item.id} active={active} />,
+              icon: <NavIcon id={item.id} active={active} tet={tet} />,
               label: isCollapsed ? "" : <span className="truncate">{label}</span>,
               "aria-label": label,
             };
@@ -171,7 +191,24 @@ export function TradingSidebar({
   );
 
   const renderStatusFooter = (isCollapsed: boolean) => (
-    <div className="border-t border-slate-200 px-3 pb-14 pt-3 text-xs dark:border-[#1E232D] lg:pb-12">
+    <div
+      className={`relative overflow-hidden border-t px-3 pb-14 pt-3 text-xs lg:pb-12 ${
+        tet
+          ? "border-[#4A0D18]/12 dark:border-[#F7EFE8]/12"
+          : "border-slate-200 dark:border-[#1E232D]"
+      }`}
+    >
+      {tet && !isCollapsed && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src="/assets/tet-2027/mai-branch.svg"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute -bottom-5 -right-6 z-0 w-24 select-none opacity-35"
+        />
+      )}
       {isCollapsed ? (
         <div
           className="flex justify-center"
@@ -188,9 +225,21 @@ export function TradingSidebar({
           />
         </div>
       ) : (
-        <>
+        <div className="relative z-10">
+          {tet && (
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#C9A45C]/40 bg-[#C9A45C]/12 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#821F2D] dark:text-[#F5C542]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#C9A45C] dark:bg-[#F5C542]" />
+              <span>{t.seasonTet}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-[#848E9C]">
+            <span
+              className={`text-[11px] font-medium ${
+                tet
+                  ? "text-[#6B4D46] dark:text-[#DCCFC7]"
+                  : "text-slate-500 dark:text-[#848E9C]"
+              }`}
+            >
               {t.system}
             </span>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold">
@@ -208,7 +257,7 @@ export function TradingSidebar({
                   readyOk === null
                     ? "text-slate-600 dark:text-[#B7BDC6]"
                     : readyOk
-                      ? "text-emerald-700 dark:text-[#00C087]"
+                      ? "text-emerald-700 dark:text-[#34D399]"
                       : "text-red-600 dark:text-[#F6465D]"
                 }
               >
@@ -220,10 +269,16 @@ export function TradingSidebar({
               </span>
             </span>
           </div>
-          <div className="mt-1 truncate font-mono text-[11px] text-slate-400 dark:text-[#5E6673]">
+          <div
+            className={`mt-1 truncate font-mono text-[11px] ${
+              tet
+                ? "text-[#84655D] dark:text-[#C2AFA6]"
+                : "text-slate-400 dark:text-[#5E6673]"
+            }`}
+          >
             {packageId ?? "petrotwin-m4-v1"}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

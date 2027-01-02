@@ -15,9 +15,18 @@ export const metadata: Metadata = {
     "Institutional energy-market terminal for PetroTwin V2: a SARIMAX-based Vietnamese fuel price forecasting system enhanced with market exogenous variables and a rule-based tax policy engine.",
 };
 
+import { getDefaultThemeState } from "@/lib/theme";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const { mode, season } = getDefaultThemeState();
   return (
-    <html lang="vi" className="dark" data-theme="dark" suppressHydrationWarning>
+    <html
+      lang="vi"
+      className={mode === "dark" ? "dark" : undefined}
+      data-theme={mode}
+      data-season={season}
+      suppressHydrationWarning
+    >
       <body className="liquid-backdrop min-h-screen text-[var(--text-primary)] antialiased">
         {children}
       </body>

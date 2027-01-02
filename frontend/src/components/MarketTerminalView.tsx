@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { validateGasolineForecastOrdering } from "@/lib/chartViewport";
 import { formatDelta, formatPct, formatShortTime, formatVnd } from "@/lib/format";
 import { getProductLabel, type Locale, type ThemeMode } from "@/lib/i18n";
+import type { SeasonalTheme } from "@/lib/theme";
 import {
   buildMarketForecastTableRows,
   computeMarketMetricSnapshot,
@@ -30,6 +31,7 @@ interface MarketTerminalViewProps {
   unitCode: string;
   locale: Locale;
   theme: ThemeMode;
+  season?: SeasonalTheme;
 }
 
 const PAGE_SIZE = 10;
@@ -45,6 +47,7 @@ export function MarketTerminalView({
   unitCode,
   locale,
   theme,
+  season = "default",
 }: MarketTerminalViewProps) {
   const numberLocale = locale === "en" ? "en-US" : "vi-VN";
   const [page, setPage] = useState(1);
@@ -293,6 +296,7 @@ export function MarketTerminalView({
         productLabel={getProductLabel(selectedProduct, locale)}
         locale={locale}
         theme={theme}
+        season={season}
         tall
       />
 
